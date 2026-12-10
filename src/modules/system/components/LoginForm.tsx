@@ -88,8 +88,8 @@ export function LoginForm() {
 
   return (
     <form className="w-full max-w-md mx-auto flex flex-col items-center" onSubmit={handleSubmit}>
-      <div className="flex flex-col gap-4 space-y-3 w-full max-w-md mx-auto">
-        <div className="flex flex-col gap-8 space-y-6">
+      <div className="flex flex-col gap-5 w-full max-w-md mx-auto">
+        <div className="flex flex-col gap-8">
           {/* 邮箱输入框 */}
           <div className="relative group">
           <label

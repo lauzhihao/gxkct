@@ -23,8 +23,7 @@ export function LoginPage() {
     setAuthChecked(true)
   }, [router])
 
-  // 黄金比例：宽度 = 高度 * 1.618
-  // 设置高度为480px（放大 1.2 倍），则宽度约为 480 * 1.618 ≈ 777px
+  // 黄金比例基准：最大宽度 = 最小高度 * 1.618（约 777px），高度随内容自适应避免高字号下溢出
   const cardHeight = 480
   const cardWidth = Math.round(cardHeight * 1.618)
 
@@ -35,15 +34,13 @@ export function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-blue-50 to-indigo-100 p-4">
       {/* 主容器 */}
-      <div className="flex-1 flex items-center justify-center w-full">
-        {/* 黄金比例卡片 */}
+      <div className="flex-1 flex items-center justify-center w-full py-6">
+        {/* 黄金比例卡片：宽度限制在基准内、高度随字号和内容自然撑开 */}
         <div
-          className="bg-white rounded-lg shadow-lg p-8"
+          className="w-full bg-white rounded-lg shadow-lg p-8 flex flex-col justify-center"
           style={{
-            width: `${cardWidth}px`,
-            height: `${cardHeight}px`,
-            display: 'flex',
-            flexDirection: 'column'
+            maxWidth: `${cardWidth}px`,
+            minHeight: `${cardHeight}px`,
           }}
         >
           {/* Logo 图片 */}
@@ -64,11 +61,10 @@ export function LoginPage() {
       </div>
 
       {/* 页脚 */}
-      <footer className="mt-auto w-full h-12 flex items-center justify-center gap-3 border-t border-gray-200 text-center text-sm text-gray-600">
+      <footer className="mt-auto w-full min-h-12 py-2 flex flex-col items-center justify-center gap-0.5 border-t border-gray-200 text-center text-sm text-gray-600">
         <p>粤ICP备2021028610号-1</p>
-        <span aria-hidden="true">·</span>
-        {/* MiSans 许可要求：使用方应在软件中特别注明使用了 MiSans 字体 */}
-        <p>本站使用了 MiSans 字体</p>
+        {/* MiSans 许可署名：置于备案号下方，使用贴近渐变底色的极浅色与极小字号 */}
+        <p className="text-[10px] leading-tight text-[#dfe6fc]">本站使用了 MiSans 字体</p>
       </footer>
     </div>
   )
