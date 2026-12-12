@@ -4,7 +4,9 @@
 
 ## 工作模式
 
-- **方向**：生产 RDS（只读公网账号） → 飞书 Bitable（lark-cli bot 身份）
+- **方向**：
+  - 正向：生产 RDS（只读公网账号） → 飞书 Bitable（`lark-cli` bot 身份）
+  - 反向（可选/闭环）：飞书 Bitable（仅白名单读取 `db_feedback_id`、`处理状态`、`最后更新时间`） → 生产/Preview Java 后端 `POST /api/message/feedback/sync-status`（通过 `X-Feedback-Sync-Secret` 鉴权）
 - **节奏**：crontab 每小时 `0 * * * *`
 - **增量**：`.cursor.json` 记录 `lastCreateTime`；首次启动写入当前时间，仅同步今后新增
 - **去重**：飞书表设有 `db_feedback_id`（Number 字段，启动时若缺会自动创建），写入前 `record-search` 排重
@@ -27,10 +29,16 @@
 ## 运行
 
 ```bash
-# 单次手动同步
+# 单次手动同步（正向 + 若配置了 GXKCT_API_BASE_URL/FEEDBACK_SYNC_SECRET 则执行反向状态同步）
 npm start
 
-# 首次运行只会初始化游标，不写入。再次运行才开始抓数据。
+# 仅执行反向状态同步演练（不写后端，不连 RDS）
+node sync.js --reverse-only --dry-run
+
+# 仅执行反向状态同步并做存量静默已读回填（首次启用闭环时使用，避免历史记录弹出红点）
+node sync.js --reverse-only --backfill-read
+
+# 首次运行正向同步只会初始化游标，不写入。再次运行才开始抓数据。
 ```
 
 ## 部署 cron

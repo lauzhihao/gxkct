@@ -38,7 +38,14 @@ import { CoursePointsApi, type CoursePoint } from "./course-points-api"
 import { ProjectTeachGoalApi, type ProjectTeachGoalData, type Project, type ProjectTeachGoal, type TaskGoalItem } from "./project-teach-goal-api"
 import { SemesterApi } from "./semester-api"
 import { WorkshopApi } from "./workshop-api"
-import { MessageApi, type SubmitFeedbackPayload } from "./message-api"
+import {
+  MessageApi,
+  type SubmitFeedbackPayload,
+  type FeedbackProcessStatus,
+  type MyFeedbackItem,
+  type FeedbackUnreadCountResponse,
+  type FeedbackMarkReadResponse,
+} from "./message-api"
 import { EditHistoryApi, type EditHistoryListItem, type EditHistoryDetailItem } from "./edit-history-api"
 import { initializeMockData, resetMockData } from "./data-initializer"
 import { getApiConfig, buildApiUrl, type ApiConfig } from "./config"
@@ -128,6 +135,10 @@ export type {
   ProjectTeachGoal,
   TaskGoalItem,
   SubmitFeedbackPayload,
+  FeedbackProcessStatus,
+  MyFeedbackItem,
+  FeedbackUnreadCountResponse,
+  FeedbackMarkReadResponse,
   EditHistoryListItem,
   EditHistoryDetailItem,
   BinaryDownload,

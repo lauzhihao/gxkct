@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ChevronDown, Palette, Eye, EyeOff, MessageSquareWarning, LayoutDashboard } from "lucide-react"
@@ -25,7 +25,7 @@ import {
 import { Avatar, AvatarFallback } from "@/shared/components/ui/avatar"
 import { Input } from "@/shared/components/ui/input"
 import { cn, extractNumericId } from "@/shared/utils/utils"
-import { api, getStoredAuthUser, clearAllAuthData } from "@/lib/api"
+import { api, getStoredAuthToken, getStoredAuthUser, clearAllAuthData } from "@/lib/api"
 import { useActivePageTracker } from "@/shared/hooks/use-active-page-tracker"
 import { usePermission } from "@/shared/hooks/use-permission"
 import { useHasMounted } from "@/shared/hooks/use-has-mounted"
@@ -190,6 +190,8 @@ export function Header({ currentPath, treeData }: HeaderProps) {
   const [isResetPasswordLoading, setIsResetPasswordLoading] = useState(false)
   const [identitySwitchDialogOpen, setIdentitySwitchDialogOpen] = useState(false)
   const [feedbackDialogOpen, setFeedbackDialogOpen] = useState(false)
+  const [feedbackUnreadCount, setFeedbackUnreadCount] = useState<number>(0)
+  const lastUnreadFetchAtRef = useRef<number>(0)
   useActivePageTracker()
 
   // [MOD] 使用全局 loading 状态 (引用计数机制)
@@ -221,6 +223,39 @@ export function Header({ currentPath, treeData }: HeaderProps) {
   const isOnDashboard = currentPath === DASHBOARD_PATH
   // 权限取自 localStorage，服务端渲染时读不到；挂载后再渲染入口，避免水合不一致
   const hasMounted = useHasMounted()
+  const feedbackTooltipText =
+    hasMounted && feedbackUnreadCount > 0
+      ? `问题反馈（${feedbackUnreadCount} 条状态更新）`
+      : "问题反馈"
+
+  const refreshFeedbackUnreadCount = useCallback(async (force = false) => {
+    if (!getStoredAuthToken() || !getStoredAuthUser()) {
+      return
+    }
+    const now = Date.now()
+    if (!force && now - lastUnreadFetchAtRef.current < 30_000) {
+      return
+    }
+    lastUnreadFetchAtRef.current = now
+    const response = await api.message.getUnreadCount()
+    if (!response.error && response.data) {
+      const nextCount = Number(response.data.unreadCount)
+      setFeedbackUnreadCount(Number.isFinite(nextCount) && nextCount > 0 ? nextCount : 0)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshFeedbackUnreadCount(true)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void refreshFeedbackUnreadCount(false)
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange)
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange)
+    }
+  }, [refreshFeedbackUnreadCount])
 
   // 处理退出登录
   const handleLogout = () => {
@@ -390,14 +425,22 @@ export function Header({ currentPath, treeData }: HeaderProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-[30px] w-[30px] text-foreground hover:bg-accent hover:text-foreground transition-colors"
+                  className="relative h-[30px] w-[30px] text-foreground hover:bg-accent hover:text-foreground transition-colors"
                   onClick={() => setFeedbackDialogOpen(true)}
-                  aria-label="问题反馈"
+                  aria-label={feedbackTooltipText}
                 >
                   <MessageSquareWarning className="h-[17px] w-[17px]" />
+                  {hasMounted && feedbackUnreadCount > 0 ? (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-white shadow-xs"
+                    >
+                      {feedbackUnreadCount > 99 ? "99+" : feedbackUnreadCount}
+                    </span>
+                  ) : null}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">问题反馈</TooltipContent>
+              <TooltipContent side="bottom">{feedbackTooltipText}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
 
@@ -539,9 +582,16 @@ export function Header({ currentPath, treeData }: HeaderProps) {
 
       <FeedbackDialog
         open={feedbackDialogOpen}
-        onOpenChange={setFeedbackDialogOpen}
+        onOpenChange={(nextOpen) => {
+          setFeedbackDialogOpen(nextOpen)
+          if (!nextOpen) {
+            void refreshFeedbackUnreadCount(true)
+          }
+        }}
         treeData={treeData ?? null}
         currentSchoolId={activeCollegeId}
+        unreadCount={feedbackUnreadCount}
+        onUnreadChange={setFeedbackUnreadCount}
       />
 
       <AlertDialog

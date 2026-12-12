@@ -51,6 +51,12 @@ const FIELD_NAMES = {
 // 用于按 field_id 定位部门字段的下拉选项
 const DEPARTMENT_FIELD_ID = "fldE5amRE4"
 const META_REGEX = /<!--\s*gxkct-meta:(\{[\s\S]*?\})\s*-->/
+const REVERSE_FIELD_NAMES = [FIELD_NAMES.dbFeedbackId, FIELD_NAMES.status, "最后更新时间"]
+const REVERSE_SYNC_BATCH_SIZE = 200
+const CLI_ARGS = new Set(process.argv.slice(2))
+const REVERSE_ONLY = CLI_ARGS.has("--reverse-only")
+const BACKFILL_READ = CLI_ARGS.has("--backfill-read")
+const DRY_RUN = CLI_ARGS.has("--dry-run")
 
 // ---------- 工具 ----------
 function fail(message) {
@@ -71,15 +77,20 @@ function sleep(ms) {
 }
 
 function assertEnv() {
-  const required = [
-    "DB_HOST",
-    "DB_PORT",
-    "DB_USER",
-    "DB_PASSWORD",
-    "DB_NAME",
-    "LARK_APP_TOKEN",
-    "LARK_TABLE_ID",
-  ]
+  const required = REVERSE_ONLY
+    ? ["LARK_APP_TOKEN", "LARK_TABLE_ID"]
+    : [
+        "DB_HOST",
+        "DB_PORT",
+        "DB_USER",
+        "DB_PASSWORD",
+        "DB_NAME",
+        "LARK_APP_TOKEN",
+        "LARK_TABLE_ID",
+      ]
+  if (REVERSE_ONLY && !DRY_RUN) {
+    required.push("GXKCT_API_BASE_URL", "FEEDBACK_SYNC_SECRET")
+  }
   const missing = required.filter((k) => !process.env[k])
   if (missing.length > 0) {
     fail(`缺少环境变量: ${missing.join(", ")}（参考 .env.example）`)
@@ -693,10 +704,202 @@ async function replayDeadLetter(deadLetter) {
   return { replayed: active.length, ok, failed, abandoned: abandonedCount, gone }
 }
 
+// ---------- 飞书 -> 系统反向状态同步 ----------
+function extractPositiveInt(value) {
+  if (typeof value === "number" && Number.isInteger(value) && value > 0) {
+    return value
+  }
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const n = Number(value.trim())
+    return Number.isSafeInteger(n) && n > 0 ? n : null
+  }
+  return null
+}
+
+function extractSelectText(value) {
+  if (typeof value === "string") return value.trim()
+  if (Array.isArray(value) && value.length > 0) {
+    return extractSelectText(value[0])
+  }
+  if (value && typeof value === "object") {
+    if (typeof value.text === "string") return value.text.trim()
+    if (typeof value.name === "string") return value.name.trim()
+  }
+  return ""
+}
+
+function extractTimestampMs(value) {
+  let num = null
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    num = value
+  } else if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    num = Number(value.trim())
+  }
+  if (!num || num <= 0) return null
+  return num < 1e11 ? Math.trunc(num * 1000) : Math.trunc(num)
+}
+
+function fetchLarkRecordsForStatusSync() {
+  const byFeedbackId = new Map()
+  let pageToken = null
+  let rawCount = 0
+
+  while (true) {
+    const body = {
+      field_names: REVERSE_FIELD_NAMES,
+      filter: {
+        conjunction: "and",
+        conditions: [
+          {
+            field_name: FIELD_NAMES.dbFeedbackId,
+            operator: "isNotEmpty",
+            value: [],
+          },
+        ],
+      },
+      page_size: 500,
+    }
+    if (pageToken) {
+      body.page_token = pageToken
+    }
+    const json = runLark([
+      "api",
+      "POST",
+      `/open-apis/bitable/v1/apps/${APP_TOKEN}/tables/${TABLE_ID}/records/search`,
+      "--data",
+      JSON.stringify(body),
+      "--as",
+      "bot",
+    ])
+    assertLarkOk(json, "record-search for reverse status sync")
+
+    const data = json.data || {}
+    const items = Array.isArray(data.items) ? data.items : []
+    rawCount += items.length
+
+    for (const item of items) {
+      const fields = (item && item.fields) || {}
+      const feedbackId = extractPositiveInt(fields[FIELD_NAMES.dbFeedbackId])
+      if (!feedbackId) continue
+      const candidate = {
+        feedbackId,
+        larkRecordId: item && item.record_id ? String(item.record_id) : "",
+        larkStatus: extractSelectText(fields[FIELD_NAMES.status]),
+        larkUpdatedAtMs: extractTimestampMs(fields["最后更新时间"]),
+      }
+      const prev = byFeedbackId.get(feedbackId)
+      if (!prev || (candidate.larkUpdatedAtMs || 0) >= (prev.larkUpdatedAtMs || 0)) {
+        byFeedbackId.set(feedbackId, candidate)
+      }
+    }
+
+    if (!data.has_more || !data.page_token) break
+    pageToken = data.page_token
+  }
+
+  return { rawCount, items: Array.from(byFeedbackId.values()) }
+}
+
+function postJson(endpointUrl, headers, payload) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(endpointUrl)
+    const bodyText = JSON.stringify(payload)
+    const client = parsed.protocol === "https:" ? https : http
+    const req = client.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === "https:" ? 443 : 80),
+        path: `${parsed.pathname}${parsed.search}`,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(bodyText),
+          ...headers,
+        },
+        timeout: 30000,
+      },
+      (res) => {
+        const chunks = []
+        res.on("data", (c) => chunks.push(c))
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks).toString("utf8")
+          let json = null
+          try {
+            json = raw ? JSON.parse(raw) : null
+          } catch {
+            // keep json as null
+          }
+          if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+            return reject(
+              new Error(`HTTP ${res.statusCode}: ${json && json.message ? json.message : raw.slice(0, 200)}`),
+            )
+          }
+          if (!json || json.code !== "0") {
+            return reject(
+              new Error(`接口返回异常: ${json ? `${json.code} ${json.message || ""}` : raw.slice(0, 200)}`),
+            )
+          }
+          return resolve(json.data || {})
+        })
+      },
+    )
+    req.on("timeout", () => req.destroy(new Error("请求超时 (30s)")))
+    req.on("error", reject)
+    req.write(bodyText)
+    req.end()
+  })
+}
+
+async function syncStatusesFromLarkToBackend({ backfillRead = false, dryRun = false } = {}) {
+  const apiBase = (process.env.GXKCT_API_BASE_URL || "").trim().replace(/\/+$/, "")
+  const syncSecret = (process.env.FEEDBACK_SYNC_SECRET || "").trim()
+
+  if (!dryRun && (!apiBase || !syncSecret)) {
+    logInfo("未配置 GXKCT_API_BASE_URL 或 FEEDBACK_SYNC_SECRET，跳过反向状态同步")
+    return
+  }
+
+  const { rawCount, items } = fetchLarkRecordsForStatusSync()
+  const statusCounts = {}
+  for (const it of items) {
+    const k = it.larkStatus || "(空)"
+    statusCounts[k] = (statusCounts[k] || 0) + 1
+  }
+  logInfo(`反向状态扫描：飞书命中 ${rawCount} 条（去重后 ${items.length} 条），状态分布=${JSON.stringify(statusCounts)}`)
+
+  if (items.length === 0) {
+    return
+  }
+  if (dryRun) {
+    logInfo(`[DRY-RUN] 将同步 ${items.length} 条状态到后端（markAsRead=${backfillRead}），未发起写请求`)
+    return
+  }
+
+  const endpoint = `${apiBase}/api/message/feedback/sync-status`
+  const totals = { total: 0, updated: 0, unchanged: 0, notFound: 0, skippedUnknown: 0 }
+
+  for (let i = 0; i < items.length; i += REVERSE_SYNC_BATCH_SIZE) {
+    const chunk = items.slice(i, i + REVERSE_SYNC_BATCH_SIZE)
+    const resp = await postJson(
+      endpoint,
+      { "X-Feedback-Sync-Secret": syncSecret },
+      { markAsRead: Boolean(backfillRead), items: chunk },
+    )
+    totals.total += Number(resp.total || 0)
+    totals.updated += Number(resp.updated || 0)
+    totals.unchanged += Number(resp.unchanged || 0)
+    totals.notFound += Number(resp.notFound || 0)
+    totals.skippedUnknown += Number(resp.skippedUnknown || 0)
+  }
+
+  logInfo(
+    `反向状态同步完成（markAsRead=${backfillRead}）：total=${totals.total}, updated=${totals.updated}, unchanged=${totals.unchanged}, notFound=${totals.notFound}, skippedUnknown=${totals.skippedUnknown}`,
+  )
+}
+
 // ---------- 主流程 ----------
-async function main() {
-  assertEnv()
-  cleanStaleTmp()
+async function runForwardSync() {
 
   let fields = listFields()
   ensureDbFeedbackIdField(fields)
@@ -848,6 +1051,21 @@ async function main() {
   } finally {
     await conn.end()
   }
+}
+
+async function main() {
+  if (DRY_RUN && !REVERSE_ONLY) {
+    fail("--dry-run 仅支持配合 --reverse-only 使用，避免正向流程产生写入")
+  }
+  assertEnv()
+  if (!REVERSE_ONLY) {
+    cleanStaleTmp()
+    await runForwardSync()
+  }
+  await syncStatusesFromLarkToBackend({
+    backfillRead: BACKFILL_READ,
+    dryRun: DRY_RUN,
+  })
 }
 
 main().catch((err) => {
