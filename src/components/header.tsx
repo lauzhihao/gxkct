@@ -427,7 +427,7 @@ export function Header({ currentPath, treeData }: HeaderProps) {
         {/* Right side - User info and search */}
         <div className="flex items-center gap-4">
           {/* Semester Management */}
-          {activeCollegeId ? (
+          {hasMounted && activeCollegeId ? (
             <div className="flex items-center gap-4">
               <SemesterManagement collegeId={activeCollegeId} collegeName={activeCollegeName} />
             </div>
