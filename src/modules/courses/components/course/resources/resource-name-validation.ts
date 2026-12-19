@@ -1,4 +1,4 @@
-const MAX_RESOURCE_NAME_LENGTH = 64
+export const MAX_RESOURCE_NAME_LENGTH = 64
 const COMPLETE_FILE_NAME_PATTERN = /^[\u4e00-\u9fa5a-zA-Z0-9 ._-]+$/
 
 export function validateFolderName(value: string): string | null {

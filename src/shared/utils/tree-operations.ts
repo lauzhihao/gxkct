@@ -23,7 +23,7 @@ export function findParentNode(root: TreeNode, targetId: string): TreeNode | nul
 }
 
 export function updateNodeInTree(node: TreeNode, targetId: string, updates: Partial<TreeNode>): boolean {
-  if (node.id === targetId) {
+  if (node.id === targetId || node.nodeId === targetId) {
     Object.assign(node, updates)
     return true
   }

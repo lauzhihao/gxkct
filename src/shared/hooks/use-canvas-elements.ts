@@ -272,6 +272,8 @@ function comparePanelChildData(
   return a.id.localeCompare(b.id)
 }
 
+const VALID_CANVAS_COMPONENT_TYPES = new Set<string>(Object.values(CanvasComponentType))
+
 // CanvasComponentType 到 FlowNodeType 的映射
 const COMPONENT_TO_NODE_TYPE: Partial<Record<CanvasComponentType, FlowNodeType>> = {
   // 源文档节点映射
@@ -1759,6 +1761,11 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
   const handleCanvasEvent = useCallback((event: CanvasEventMessage) => {
     const { action, component, data, items, edges: edgeItems } = event
 
+    if (component !== undefined && !VALID_CANVAS_COMPONENT_TYPES.has(component)) {
+      console.warn("[Canvas] Ignoring unknown component type:", component)
+      return
+    }
+
     switch (action) {
       case CanvasAction.CREATE:
         // 转发到 SET 逻辑，实现统一处理
@@ -2318,10 +2325,20 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
 
       case CanvasAction.BATCH_CREATE:
         if (items && items.length > 0) {
+          const validItems = items.filter((item) => {
+            if (!VALID_CANVAS_COMPONENT_TYPES.has(item.component)) {
+              console.warn("[Canvas] Ignoring unknown batch_create component type:", item.component)
+              return false
+            }
+            return true
+          })
+          if (validItems.length === 0) {
+            break
+          }
           // 检查是否全部为同类型 Card（需要归属到 Panel）
-          const firstItem = items[0]
+          const firstItem = validItems[0]
           const panelType = CARD_TO_PANEL_MAP[firstItem.component]
-          const allSameCardType = panelType && items.every(item => item.component === firstItem.component)
+          const allSameCardType = panelType && validItems.every(item => item.component === firstItem.component)
 
           if (allSameCardType && panelType) {
             // 批量创建 Card：使用 updatePanelChildren 添加到面板
@@ -2331,7 +2348,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                 console.warn(`[Canvas] BATCH_CREATE: 未找到面板 ${panelType}，将卡片作为独立节点添加`)
                 // 降级处理：作为独立节点添加
                 const newElements = [...prev]
-                items.forEach(item => {
+                validItems.forEach(item => {
                   const cardSize = DEFAULT_ELEMENT_SIZES[item.component] || { width: 280, height: 130 }
                   const position = calculatePositionByLayout(item.component, newElements)
                   newElements.push({
@@ -2356,7 +2373,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               const otherChildren = panelChildren.filter(el => el.type !== childType)
               const sameTypeMap = new Map(sameTypeChildren.map(child => [child.id, child]))
 
-              for (const item of items) {
+              for (const item of validItems) {
                 const existingId = (item.data as { id?: string }).id
                 const itemId = existingId || `${item.component}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
                 const currentChild = sameTypeMap.get(itemId)
@@ -2439,12 +2456,12 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                 }
               }
 
-              console.log(`[Canvas] BATCH_CREATE: 已将 ${items.length} 个卡片增量合并到面板 ${parentPanel.id}`)
+              console.log(`[Canvas] BATCH_CREATE: 已将 ${validItems.length} 个卡片增量合并到面板 ${parentPanel.id}`)
               return newElements
             })
           } else {
             // 非 Card 类型或混合类型：直接作为独立节点添加
-            items.forEach(item => {
+            validItems.forEach(item => {
               addElement(item.component, item.data)
             })
           }

@@ -49,7 +49,8 @@ export function LoginForm() {
       const response = await api.users.login(trimmedUsername, password)
 
       if (response.error) {
-        setUsernameError(response.error || '登录失败，请稍后重试')
+        const message = response.status === 0 ? '登录失败，请稍后重试' : response.error
+        setUsernameError(message)
         return
       }
 
@@ -100,11 +101,16 @@ export function LoginForm() {
             用户名
           </label>
           {usernameError && (
-            <span className="absolute right-4 top-0 -translate-y-1/2 z-20 bg-white px-3 py-0.5 text-[1.3125rem] font-semibold text-red-500 leading-tight">
+            <span
+              id="username-error"
+              role="alert"
+              className="absolute right-4 top-0 -translate-y-1/2 z-20 bg-white px-3 py-0.5 text-[1.3125rem] font-semibold text-red-500 leading-tight"
+            >
               {usernameError}
             </span>
           )}
           <div
+            data-invalid={usernameError ? 'true' : undefined}
             className={`flex items-center h-16 rounded-lg border bg-white px-4 transition-all ${
               usernameError
                 ? 'border-red-500 focus-within:border-red-500'
@@ -118,6 +124,8 @@ export function LoginForm() {
               id="username-input"
               type="text"
               value={username}
+              aria-invalid={Boolean(usernameError)}
+              aria-describedby={usernameError ? 'username-error' : undefined}
               onChange={(e) => {
                 setUsername(e.target.value)
                 if (usernameError) {

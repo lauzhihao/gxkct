@@ -120,6 +120,7 @@ export function UniversalTreeSelector({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
   const [searchResults, setSearchResults] = useState<TreeNode | null>(null)
   const [searchMatchedIds, setSearchMatchedIds] = useState<Set<string>>(new Set())
+  const [hasActiveSearch, setHasActiveSearch] = useState(false)
   const selectedSemesterId = useSemesterStore((state) => state.selectedSemesterId)
 
   useEffect(() => {
@@ -162,6 +163,7 @@ export function UniversalTreeSelector({
       setSelectedIds(initialSelectedIds)
       setSearchResults(null)
       setSearchMatchedIds(new Set())
+      setHasActiveSearch(false)
     }
   }, [open, initialSelectedIds])
 
@@ -199,6 +201,7 @@ export function UniversalTreeSelector({
     if (!keyword) {
       setSearchResults(null)
       setSearchMatchedIds(new Set())
+      setHasActiveSearch(false)
       return
     }
 
@@ -207,6 +210,7 @@ export function UniversalTreeSelector({
     const matchedPathIds = new Set<string>()
     const filtered = filterTree(displayRoot, keyword, getChildren, matchedPathIds)
 
+    setHasActiveSearch(true)
     if (filtered) {
       setSearchResults(filtered)
       setSearchMatchedIds(matchedPathIds)
@@ -217,8 +221,8 @@ export function UniversalTreeSelector({
   }, [searchQuery, displayRoot, getChildren])
 
   const { filteredTree, matchedIds } = useMemo(() => {
-    // 如果有搜索结果，使用搜索结果；否则使用原始树
-    const rootToUse = searchResults || displayRoot
+    // 激活搜索时严格使用搜索结果；无匹配时返回空，避免回退到未过滤根节点
+    const rootToUse = hasActiveSearch ? searchResults : displayRoot
     if (!rootToUse) return { filteredTree: null, matchedIds: new Set<string>() }
 
     const allowedTypes = filterTypes ? new Set(filterTypes) : null
@@ -246,7 +250,7 @@ export function UniversalTreeSelector({
 
     const matchedPathIds = searchResults ? searchMatchedIds : new Set<string>()
     return { filteredTree: applyFilter(rootToUse, true), matchedIds: matchedPathIds }
-  }, [displayRoot, filterTypes, searchResults, getChildren, searchMatchedIds])
+  }, [displayRoot, filterTypes, hasActiveSearch, searchResults, getChildren, searchMatchedIds])
 
   useEffect(() => {
     if (searchResults) {
@@ -355,7 +359,9 @@ export function UniversalTreeSelector({
   const handleCancel = () => {
     setSearchQuery("")
     setSelectedIds(initialSelectedIds)
+    setSearchResults(null)
     setSearchMatchedIds(new Set())
+    setHasActiveSearch(false)
     onOpenChange(false)
   }
 
@@ -467,7 +473,13 @@ export function UniversalTreeSelector({
               placeholder="搜索节点或路径..."
               value={searchQuery}
               onChange={(e) => {
-                setSearchQuery(e.target.value)
+                const nextValue = e.target.value
+                setSearchQuery(nextValue)
+                if (!nextValue.trim()) {
+                  setSearchResults(null)
+                  setSearchMatchedIds(new Set())
+                  setHasActiveSearch(false)
+                }
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -491,6 +503,7 @@ export function UniversalTreeSelector({
                   setSearchQuery("")
                   setSearchResults(null)
                   setSearchMatchedIds(new Set())
+                  setHasActiveSearch(false)
                 }}
               >
                 ×

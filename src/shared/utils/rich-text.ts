@@ -3,6 +3,8 @@ import DOMPurify from "isomorphic-dompurify"
 const ALLOWED_TAGS = [
   "p",
   "br",
+  "b",
+  "i",
   "strong",
   "em",
   "u",

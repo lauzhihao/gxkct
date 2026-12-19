@@ -118,6 +118,36 @@ const CANVAS_TO_FLOW_TYPE: Record<CanvasComponentType, string> = {
 const INDICATOR_DEFAULT_TEXT = "正在准备响应..."
 const INDICATOR_UPDATE_THROTTLE_MS = 220
 
+function legacyCopyText(text: string): boolean {
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  const textarea = document.createElement("textarea")
+  textarea.value = text
+  textarea.setAttribute("readonly", "")
+  textarea.style.cssText = "position:fixed;inset-block-start:0;opacity:0;pointer-events:none"
+  document.body.appendChild(textarea)
+  textarea.select()
+  try {
+    return document.execCommand("copy")
+  } catch {
+    return false
+  } finally {
+    textarea.remove()
+    previousFocus?.focus({ preventScroll: true })
+  }
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      return legacyCopyText(text)
+    }
+  }
+  return legacyCopyText(text)
+}
+
 type IndicatorSource = "processing" | "status" | "thinking"
 type ThinkingDisplayMode = "accumulate" | "latest"
 
@@ -1232,6 +1262,7 @@ export function AiAssistantDrawer({
     // 用于追踪 SSE 错误消息
     let sseErrorMessage = ''
     let sseWarningMessage = ''
+    let latestStreamContent = ''
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
@@ -1498,6 +1529,7 @@ export function AiAssistantDrawer({
           }
         },
         onContentChunk: (content) => {
+          latestStreamContent = content
           if (content.trim()) {
             markStreamingContentStarted()
           }
@@ -1547,7 +1579,12 @@ export function AiAssistantDrawer({
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
         // 必须结束占位消息；否则聊天记录会永久停留在“生成中”。
-        commitAssistantContent(config.cancelMessage, undefined, "cancelled")
+        const partialContent = latestStreamContent.trim()
+        if (partialContent) {
+          commitAssistantContent(partialContent, undefined, "cancelled")
+        } else {
+          commitAssistantContent(config.cancelMessage, undefined, "cancelled")
+        }
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -1561,7 +1598,7 @@ export function AiAssistantDrawer({
       }
 
       const fallback = controller.signal.aborted
-        ? config.cancelMessage
+        ? latestStreamContent.trim() || config.cancelMessage
         : sseErrorMessage || config.errorMessage
       const generationStatus = resolveFailedGenerationStatus(
         generationSummary,
@@ -1972,7 +2009,13 @@ export function AiAssistantDrawer({
       setChatMessages((prev) => {
         const updatedMessages = prev.map((message) =>
           message.id === currentStreamingId
-            ? { ...message, content: finalContent, thinking: accumulatedThinking || undefined, isStreaming: false }
+            ? {
+                ...message,
+                content: finalContent,
+                thinking: accumulatedThinking || undefined,
+                isStreaming: false,
+                generationStatus: "cancelled" as const,
+              }
             : message
         )
         // 保存到 localStorage
@@ -2123,6 +2166,7 @@ export function AiAssistantDrawer({
     // 用于追踪 SSE 错误消息
     let sseErrorMessage = ''
     let sseWarningMessage = ''
+    let latestStreamContent = ''
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
@@ -2393,6 +2437,7 @@ export function AiAssistantDrawer({
           generationSummary = summary
         },
         onContentChunk: (content) => {
+          latestStreamContent = content
           if (content.trim()) {
             markStreamingContentStarted()
           }
@@ -2455,7 +2500,12 @@ export function AiAssistantDrawer({
     } catch (error) {
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
-        commitAssistantContent("已取消本次 AI 响应。", undefined, "cancelled")
+        const partialContent = latestStreamContent.trim()
+        if (partialContent) {
+          commitAssistantContent(partialContent, undefined, "cancelled")
+        } else {
+          commitAssistantContent("已取消本次 AI 响应。", undefined, "cancelled")
+        }
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -2468,7 +2518,7 @@ export function AiAssistantDrawer({
       }
 
       const fallback = controller.signal.aborted
-        ? "已取消本次 AI 响应。"
+        ? latestStreamContent.trim() || "已取消本次 AI 响应。"
         : sseErrorMessage || "抱歉，AI 服务暂时不可用，请稍后再试。"
       const generationStatus = resolveFailedGenerationStatus(
         generationSummary,
@@ -2637,8 +2687,12 @@ export function AiAssistantDrawer({
               <div className="flex items-center justify-end mt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(sessionId)
+                  onClick={async () => {
+                    const copied = await copyTextToClipboard(sessionId)
+                    if (!copied) {
+                      console.warn("[AI Drawer] Failed to copy sessionId to clipboard")
+                      return
+                    }
                     setSessionIdCopied(true)
                     if (sessionIdCopyTimerRef.current !== null) {
                       clearTimeout(sessionIdCopyTimerRef.current)

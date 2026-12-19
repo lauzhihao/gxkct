@@ -218,22 +218,24 @@ export function CanvasChapterEditor({
                     <td className="px-4 py-3 border-r border-border">
                       <Input
                         type="number"
-                        min="0"
+                        min={0}
                         value={chapter.theoryHours}
-                        onChange={(e) =>
-                          updateChapter(chapter.id, "theoryHours", Number.parseInt(e.target.value) || 0)
-                        }
+                        onChange={(e) => {
+                          const parsed = Number.parseInt(e.target.value, 10)
+                          updateChapter(chapter.id, "theoryHours", Number.isNaN(parsed) ? 0 : Math.max(0, parsed))
+                        }}
                         className="h-9"
                       />
                     </td>
                     <td className="px-4 py-3 border-r border-border">
                       <Input
                         type="number"
-                        min="0"
+                        min={0}
                         value={chapter.practiceHours}
-                        onChange={(e) =>
-                          updateChapter(chapter.id, "practiceHours", Number.parseInt(e.target.value) || 0)
-                        }
+                        onChange={(e) => {
+                          const parsed = Number.parseInt(e.target.value, 10)
+                          updateChapter(chapter.id, "practiceHours", Number.isNaN(parsed) ? 0 : Math.max(0, parsed))
+                        }}
                         className="h-9"
                       />
                     </td>

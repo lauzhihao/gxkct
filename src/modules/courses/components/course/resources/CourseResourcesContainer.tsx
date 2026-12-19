@@ -49,7 +49,7 @@ import {
   type ResourceClipboardSnapshot,
   type ResourceInteractionMode,
 } from "./resource-interaction-state"
-import { validateCompleteFileName, validateFolderName } from "./resource-name-validation"
+import { MAX_RESOURCE_NAME_LENGTH, validateCompleteFileName, validateFolderName } from "./resource-name-validation"
 import type { ResourceEntry, ResourcePreviewTarget, ResourceRenameTarget, TemporaryUploadItem } from "./types"
 import { RESOURCE_FILE_DRAG_MIME, dragTypeListIncludes, moveResourceFile } from "./move-resource-file"
 import { useCourseResources } from "@/modules/courses/hooks/use-course-resources"
@@ -596,9 +596,16 @@ export function CourseResourcesContainer({ nodeId, courseEditable = false, owner
 
   const calculateChecksum = useCallback(async (file: File) => {
     const buffer = await file.arrayBuffer()
-    const hashBuffer = await crypto.subtle.digest("SHA-256", buffer)
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
+    if (globalThis.crypto?.subtle) {
+      const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", buffer)
+      const hashArray = Array.from(new Uint8Array(hashBuffer))
+      return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
+    }
+
+    // 非安全上下文（如 HTTP）下 crypto.subtle 不可用，按需加载 crypto-js 计算同格式小写十六进制 SHA-256
+    const { default: CryptoJS } = await import("crypto-js")
+    const wordArray = CryptoJS.lib.WordArray.create(new Uint8Array(buffer))
+    return CryptoJS.SHA256(wordArray).toString(CryptoJS.enc.Hex)
   }, [])
 
   const updateTemporaryUpload = useCallback((uploadId: string, updater: (item: TemporaryUploadItem) => TemporaryUploadItem) => {
@@ -906,8 +913,9 @@ export function CourseResourcesContainer({ nodeId, courseEditable = false, owner
 
   const handleFolderNameChange = useCallback(
     (value: string) => {
-      setNewFolderName(value)
-      setFolderNameError(validateFolderName(value))
+      const normalizedValue = value.slice(0, MAX_RESOURCE_NAME_LENGTH)
+      setNewFolderName(normalizedValue)
+      setFolderNameError(validateFolderName(normalizedValue))
     },
     [],
   )
@@ -1400,7 +1408,7 @@ export function CourseResourcesContainer({ nodeId, courseEditable = false, owner
             <DialogDescription>请输入新文件夹名称，最多64个字符且不可包含特殊符号。</DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
-            <Input value={newFolderName} onChange={(e) => handleFolderNameChange(e.target.value)} maxLength={64} placeholder="文件夹名称" />
+            <Input value={newFolderName} onChange={(e) => handleFolderNameChange(e.target.value)} maxLength={MAX_RESOURCE_NAME_LENGTH} placeholder="文件夹名称" />
             {folderNameError && <p className="text-xs text-destructive">{folderNameError}</p>}
           </div>
           <DialogFooter>

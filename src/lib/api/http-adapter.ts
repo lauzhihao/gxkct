@@ -98,6 +98,13 @@ export class HttpAdapter {
       return handleBackendResponse(backendResponse)
     } catch (error) {
       console.error("[HttpAdapter] request failed:", error)
+      if (error instanceof TypeError) {
+        return {
+          data: null,
+          error: "网络异常，请稍后重试",
+          status: 0,
+        }
+      }
       return {
         data: null,
         error: error instanceof Error ? error.message : "请求失败",

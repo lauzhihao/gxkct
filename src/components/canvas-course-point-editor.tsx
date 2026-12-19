@@ -747,6 +747,9 @@ export function CanvasCoursePointEditor({
                                 event.currentTarget.blur()
                               }
                               if (event.key === "Escape") {
+                                event.preventDefault()
+                                event.stopPropagation()
+                                event.nativeEvent.stopPropagation()
                                 skipSequenceCommitRef.current = true
                                 setSequenceDraft(null)
                                 event.currentTarget.blur()
