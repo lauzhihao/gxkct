@@ -98,7 +98,36 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
         return errors
       }
 
+      const acceptedTokens = accept
+        ? accept
+            .split(',')
+            .map((token) => token.trim().toLowerCase())
+            .filter(Boolean)
+        : []
+
+      const matchesAccept = (file: File): boolean => {
+        if (acceptedTokens.length === 0) return true
+        const lowerName = file.name.toLowerCase()
+        const lowerType = file.type.toLowerCase()
+        return acceptedTokens.some((token) => {
+          if (token.startsWith('.')) {
+            return lowerName.endsWith(token)
+          }
+          if (token.endsWith('/*')) {
+            return lowerType.startsWith(token.slice(0, -1))
+          }
+          return lowerType === token
+        })
+      }
+
       for (const file of files) {
+        if (!matchesAccept(file)) {
+          errors.push({
+            type: 'type',
+            message: `文件"${file.name}"格式不支持，仅支持 ${acceptedTokens.join(' / ')} 格式文件`,
+          })
+          continue
+        }
         if (file.size > maxFileSize) {
           errors.push({
             type: 'size',
@@ -125,6 +154,9 @@ export const FileUpload = React.forwardRef<HTMLDivElement, FileUploadProps>(
               duration: 5000,
             })
           })
+          if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+          }
           return
         }
 

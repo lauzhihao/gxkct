@@ -213,6 +213,74 @@ function isExcludedNode(node: TreeNode, excludeKeys: Set<string>): boolean {
   return keys.some((key) => excludeKeys.has(key))
 }
 
+function getEffectiveChildren(
+  node: TreeNode,
+  enableDynamicLoading: boolean,
+  departmentMajors: Map<string, TreeNode[]>,
+  majorCourses: Map<string, TreeNode[]>,
+  excludeKeys: Set<string>,
+): TreeNode[] {
+  const nodeType = getTreeNodeType(node)
+  const nodeId = getTreeNodeId(node)
+  let children = normalizeTreeNodesForDisplay(getStaticChildren(node))
+  if (enableDynamicLoading && nodeType === "department" && departmentMajors.has(nodeId)) {
+    const loadedMajors = departmentMajors.get(nodeId)
+    if (loadedMajors) {
+      children = normalizeTreeNodesForDisplay(loadedMajors)
+    }
+  }
+  if (enableDynamicLoading && nodeType === "major" && majorCourses.has(nodeId)) {
+    const loadedCourses = majorCourses.get(nodeId)
+    if (loadedCourses) {
+      children = normalizeTreeNodesForDisplay(loadedCourses)
+    }
+  }
+  return children.filter((child) => !isExcludedNode(child, excludeKeys))
+}
+
+function filterTreeByKeyword(
+  node: TreeNode,
+  keyword: string,
+  enableDynamicLoading: boolean,
+  departmentMajors: Map<string, TreeNode[]>,
+  majorCourses: Map<string, TreeNode[]>,
+  excludeKeys: Set<string>,
+  autoExpandIds: Set<string>,
+): TreeNode | null {
+  if (isExcludedNode(node, excludeKeys)) return null
+  const normalizedNode = normalizeTreeNodeForDisplay(node)
+  const nodeName = getTreeNodeName(normalizedNode)
+  const nodeMatches = nodeName.toLowerCase().includes(keyword)
+  const children = getEffectiveChildren(
+    normalizedNode,
+    enableDynamicLoading,
+    departmentMajors,
+    majorCourses,
+    excludeKeys,
+  )
+  const filteredChildren = children
+    .map((child) =>
+      filterTreeByKeyword(
+        child,
+        keyword,
+        enableDynamicLoading,
+        departmentMajors,
+        majorCourses,
+        excludeKeys,
+        autoExpandIds,
+      ),
+    )
+    .filter((child): child is TreeNode => child !== null)
+
+  if (nodeMatches || filteredChildren.length > 0) {
+    if (filteredChildren.length > 0) {
+      autoExpandIds.add(getTreeNodeId(normalizedNode))
+    }
+    return { ...normalizedNode, children: filteredChildren }
+  }
+  return null
+}
+
 interface OrganizationTreeNodeProps {
   node: TreeNode
   level: number
@@ -588,23 +656,46 @@ export function OrganizationTreePanel({
       return <div className="py-8 text-center text-muted-foreground">{emptyText}</div>
     }
 
+    const normalizedKeyword = searchTerm.trim().toLowerCase()
+    const autoExpandIds = new Set<string>()
+    const effectiveExpandedNodes = normalizedKeyword ? new Set(expandedNodes) : expandedNodes
+    const effectiveDynamicLoading = normalizedKeyword ? false : enableDynamicLoading
+
     if (showRoot) {
-      if (isExcludedNode(treeData, excludeKeys)) {
+      const rootNode = normalizedKeyword
+        ? filterTreeByKeyword(
+            treeData,
+            normalizedKeyword,
+            enableDynamicLoading,
+            departmentMajors,
+            majorCourses,
+            excludeKeys,
+            autoExpandIds,
+          )
+        : isExcludedNode(treeData, excludeKeys)
+          ? null
+          : treeData
+
+      if (!rootNode) {
         return <div className="py-8 text-center text-muted-foreground">{emptyText}</div>
+      }
+
+      if (normalizedKeyword) {
+        autoExpandIds.forEach((id) => effectiveExpandedNodes.add(id))
       }
 
       return (
         <OrganizationTreeNode
-          node={treeData}
+          node={rootNode}
           level={0}
-          expandedNodes={expandedNodes}
+          expandedNodes={effectiveExpandedNodes}
           onToggleExpand={handleToggleExpand}
           selectedIds={controlledSelectedIds}
           onToggleSelect={onToggleSelect}
           searchTerm={searchTerm}
           selectable={selectable}
           readOnly={readOnly}
-          enableDynamicLoading={enableDynamicLoading}
+          enableDynamicLoading={effectiveDynamicLoading}
           isNodeSelectable={isNodeSelectable}
           cascadeSelection={cascadeSelection}
           departmentMajors={departmentMajors}
@@ -619,10 +710,30 @@ export function OrganizationTreePanel({
       )
     }
 
-    const children = normalizeTreeNodesForDisplay(getStaticChildren(treeData))
+    const rawChildren = normalizeTreeNodesForDisplay(getStaticChildren(treeData))
       .filter((child) => !isExcludedNode(child, excludeKeys))
+    const children = normalizedKeyword
+      ? rawChildren
+          .map((child) =>
+            filterTreeByKeyword(
+              child,
+              normalizedKeyword,
+              enableDynamicLoading,
+              departmentMajors,
+              majorCourses,
+              excludeKeys,
+              autoExpandIds,
+            ),
+          )
+          .filter((child): child is TreeNode => child !== null)
+      : rawChildren
+
     if (children.length === 0) {
       return <div className="py-8 text-center text-muted-foreground">{emptyText}</div>
+    }
+
+    if (normalizedKeyword) {
+      autoExpandIds.forEach((id) => effectiveExpandedNodes.add(id))
     }
 
     return children.map((child) => (
@@ -630,14 +741,14 @@ export function OrganizationTreePanel({
         key={getTreeNodeId(child)}
         node={child}
         level={0}
-        expandedNodes={expandedNodes}
+        expandedNodes={effectiveExpandedNodes}
         onToggleExpand={handleToggleExpand}
         selectedIds={controlledSelectedIds}
         onToggleSelect={onToggleSelect}
         searchTerm={searchTerm}
         selectable={selectable}
         readOnly={readOnly}
-        enableDynamicLoading={enableDynamicLoading}
+        enableDynamicLoading={effectiveDynamicLoading}
         isNodeSelectable={isNodeSelectable}
         cascadeSelection={cascadeSelection}
         departmentMajors={departmentMajors}

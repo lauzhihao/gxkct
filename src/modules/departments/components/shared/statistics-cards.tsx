@@ -28,6 +28,7 @@ interface StatisticsCardsProps {
   currentUser?: { username: string; role: string } | null
   // 用于外部设置初始搜索值（如创建专业后自动填充）
   initialMajorSearch?: string
+  onMajorSearchChange?: (value: string) => void
   // 用于触发重新获取专业列表
   refreshKey?: number
   onUpdateNode?: (nodeId: string, updates: Partial<TreeNode>) => void
@@ -41,13 +42,14 @@ export function StatisticsCards({
   headerAction,
   currentUser,
   initialMajorSearch,
+  onMajorSearchChange,
   refreshKey,
   onUpdateNode,
   onDeleteNode,
   onTreeRefresh,
 }: StatisticsCardsProps) {
   const [departmentSearch, setDepartmentSearch] = useState("")
-  const [majorSearch, setMajorSearch] = useState("")
+  const [majorSearch, setMajorSearch] = useState(() => initialMajorSearch ?? "")
   const selectedSemesterId = useSemesterStore((state) => state.selectedSemesterId)
 
   // 监听 initialMajorSearch 变化，自动填充搜索框
@@ -442,7 +444,11 @@ export function StatisticsCards({
                     type="text"
                     placeholder="搜索专业..."
                     value={majorSearch}
-                    onChange={(e) => setMajorSearch(e.target.value)}
+                    onChange={(e) => {
+                      const nextValue = e.target.value
+                      setMajorSearch(nextValue)
+                      onMajorSearchChange?.(nextValue)
+                    }}
                     className="w-full pl-10 pr-4 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:ring-2 focus:ring-primary/50"
                   />
                 </div>

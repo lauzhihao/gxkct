@@ -62,6 +62,8 @@ const CREATE_MAJOR_ACTION: PermissionAction = "department.major.create"
 type DepartmentTabKey = keyof typeof DEPARTMENT_TABS
 const DEFAULT_DEPARTMENT_TAB: DepartmentTabKey = "overview"
 
+const majorSearchCacheByDept = new Map<string, string>()
+
 export function DepartmentDetail({
   node,
   treeData,
@@ -79,14 +81,35 @@ export function DepartmentDetail({
   const [isQuickCreateMajorOpen, setIsQuickCreateMajorOpen] = useState(false)
   const [isImportMajorOpen, setIsImportMajorOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
-  // 用于创建专业后自动填充搜索框
-  const [majorSearchFilter, setMajorSearchFilter] = useState<string | undefined>(undefined)
   // 用于触发重新获取专业列表
   const [refreshMajorsKey, setRefreshMajorsKey] = useState(0)
   const { setActivePage } = useActivePageTracker()
   const { can, isSemesterReadonly } = usePermission()
   const { toast } = useToast()
   const selectedSemesterId = useSemesterStore((state) => state.selectedSemesterId)
+  const majorSearchCacheKey = node ? `${node.nodeId}:${selectedSemesterId ?? "none"}` : ""
+  // treeData 刷新会短暂触发 DetailPanel 重挂载，按院系+学期缓存避免刚创建专业后搜索词被清空
+  const [majorSearchFilter, setMajorSearchFilter] = useState<string>(() =>
+    majorSearchCacheKey ? (majorSearchCacheByDept.get(majorSearchCacheKey) ?? "") : "",
+  )
+
+  useEffect(() => {
+    if (!majorSearchCacheKey) {
+      setMajorSearchFilter("")
+      return
+    }
+    setMajorSearchFilter(majorSearchCacheByDept.get(majorSearchCacheKey) ?? "")
+  }, [majorSearchCacheKey])
+
+  const handleMajorSearchChange = (value: string) => {
+    setMajorSearchFilter(value)
+    if (!majorSearchCacheKey) return
+    if (value) {
+      majorSearchCacheByDept.set(majorSearchCacheKey, value)
+    } else {
+      majorSearchCacheByDept.delete(majorSearchCacheKey)
+    }
+  }
 
   useEffect(() => {
     if (!node) return
@@ -163,8 +186,8 @@ export function DepartmentDetail({
       // 创建成功后主动清理当前院系的专业缓存，避免后续详情读取旧元数据。
       clearMajorCacheForDepartment(node.id, selectedSemesterId)
     }
-    // 创建成功后，自动填充搜索框并刷新专业列表
-    setMajorSearchFilter(data.name)
+    // 创建成功后，自动填充搜索框并刷新专业列表（同步写入缓存以跨过 treeData 刷新重挂载）
+    handleMajorSearchChange(data.name)
     setRefreshMajorsKey((prev) => prev + 1)
     void onTreeRefresh?.()
     setIsQuickCreateMajorOpen(false)
@@ -230,6 +253,7 @@ export function DepartmentDetail({
                 onNodeSelect={onNodeSelect}
                 currentUser={currentUser}
                 initialMajorSearch={majorSearchFilter}
+                onMajorSearchChange={handleMajorSearchChange}
                 refreshKey={refreshMajorsKey}
                 onUpdateNode={onUpdateNode}
                 onDeleteNode={onDeleteNode}

@@ -731,6 +731,7 @@ export function CanvasCoursePointEditor({
                           <input
                             type="text"
                             inputMode="numeric"
+                            data-inline-sequence-edit="true"
                             value={sequenceDraft?.id === coursePoint.id ? sequenceDraft.value : String(index + 1)}
                             disabled={!canReorder}
                             onFocus={(event) => {

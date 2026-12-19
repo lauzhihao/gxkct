@@ -624,7 +624,18 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[720px] sm:max-w-[720px] p-0 flex flex-col">
+        <SheetContent
+          side="right"
+          className="w-[720px] sm:max-w-[720px] p-0 flex flex-col"
+          onEscapeKeyDown={(event) => {
+            if (
+              event.target instanceof HTMLElement &&
+              event.target.dataset.inlineSequenceEdit === "true"
+            ) {
+              event.preventDefault()
+            }
+          }}
+        >
           <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
             <SheetTitle>课点管理</SheetTitle>
           </SheetHeader>
