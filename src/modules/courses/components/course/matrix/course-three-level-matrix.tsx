@@ -1,14 +1,28 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import dynamic from "next/dynamic"
 import { Tabs, TabsContent } from "@/shared/components/ui/tabs"
 import { UnderlineTabsList, UnderlineTabsTrigger } from "@/shared/components/ui/underline-tabs"
+import { LoadingState } from "@/shared/components/ui/loading-state"
 import type { TreeNode } from "@/types"
 import type { TeachingObjectiveFilterData } from "@/modules/courses/model/course-matrix"
-import { CourseMatrix } from "./course-matrix"
-import { CourseProjectMatrix } from "./course-project-matrix"
-import { CourseMajorMatrix } from "./course-major-matrix"
 import { Grid3x3, LayoutGrid, Table2 } from "lucide-react"
+
+const CourseMajorMatrix = dynamic(
+  () => import("./course-major-matrix").then((mod) => mod.CourseMajorMatrix),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const CourseMatrix = dynamic(
+  () => import("./course-matrix").then((mod) => mod.CourseMatrix),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const CourseProjectMatrix = dynamic(
+  () => import("./course-project-matrix").then((mod) => mod.CourseProjectMatrix),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
 
 interface CourseThreeLevelMatrixProps {
   node: TreeNode
@@ -27,8 +41,7 @@ export function CourseThreeLevelMatrix({ node, onUpdateNode, treeData, majorId, 
 
   // 处理项目矩阵更新回调（空实现，因为 metadata 已移除）
   const handleUpdateMetadata = (updates: Record<string, any>) => {
-    // 空回调 - 项目矩阵数据不再被保存到 metadata
-    console.log("[CourseThreeLevelMatrix] 项目矩阵更新:", updates)
+    console.log("[CourseThreeLevelMatrix] project matrix updated:", updates)
   }
 
   // 查找当前课程所属的专业节点
@@ -67,15 +80,21 @@ export function CourseThreeLevelMatrix({ node, onUpdateNode, treeData, majorId, 
         </UnderlineTabsList>
 
         <TabsContent value="majorMatrix" className="mt-2 pb-2.5">
-          <CourseMajorMatrix node={node} majorNode={majorNode} majorId={majorId} courseEditable={courseEditable} />
+          {activeMatrixTab === "majorMatrix" && (
+            <CourseMajorMatrix node={node} majorNode={majorNode} majorId={majorId} courseEditable={courseEditable} />
+          )}
         </TabsContent>
 
         <TabsContent value="courseMatrix" className="mt-2 pb-2.5">
-          <CourseMatrix node={node} onUpdateNode={onUpdateNode} majorId={majorId} refreshToken={refreshToken} courseEditable={courseEditable} onEditTeachingObjectives={onEditTeachingObjectives} />
+          {activeMatrixTab === "courseMatrix" && (
+            <CourseMatrix node={node} onUpdateNode={onUpdateNode} majorId={majorId} refreshToken={refreshToken} courseEditable={courseEditable} onEditTeachingObjectives={onEditTeachingObjectives} />
+          )}
         </TabsContent>
 
         <TabsContent value="projectMatrix" className="mt-2 pb-2.5">
-          <CourseProjectMatrix node={node} onUpdate={handleUpdateMetadata} majorId={majorId} courseEditable={courseEditable} />
+          {activeMatrixTab === "projectMatrix" && (
+            <CourseProjectMatrix node={node} onUpdate={handleUpdateMetadata} majorId={majorId} courseEditable={courseEditable} />
+          )}
         </TabsContent>
       </Tabs>
     </>

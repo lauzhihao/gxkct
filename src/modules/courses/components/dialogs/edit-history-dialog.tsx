@@ -23,46 +23,13 @@ import { api } from "@/lib/api"
 import type { EditHistoryListItem, EditHistoryDetailItem, EditHistoryPage } from "@/lib/api/edit-history-api"
 import { showError, showSuccess } from "@/shared/utils/toast-utils"
 import { cn } from "@/shared/utils/utils"
+import { downloadBlob, parseFilenameFromContentDisposition } from "@/modules/courses/utils/download-utils"
 
 interface EditHistoryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   courseId: number
   courseName?: string
-}
-
-/** 从 content-disposition 解析文件名（支持 UTF-8'' 编码与普通 filename） */
-function parseFilenameFromContentDisposition(headerValue: string | null): string | null {
-  if (!headerValue) {
-    return null
-  }
-  const utf8Match = headerValue.match(/filename\*=UTF-8''([^;]+)/i)
-  if (utf8Match && utf8Match[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1])
-    } catch {
-      return utf8Match[1]
-    }
-  }
-  const asciiMatch = headerValue.match(/filename="?([^"]+)"?/i)
-  if (asciiMatch && asciiMatch[1]) {
-    return asciiMatch[1]
-  }
-  return null
-}
-
-/** 触发浏览器下载 Blob */
-function downloadBlob(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  window.setTimeout(() => {
-    link.remove()
-    URL.revokeObjectURL(url)
-  }, 400)
 }
 
 /** 列表项唯一 key（同一条记录由 时间+类型+操作人 唯一确定，附加 index 兜底去重） */

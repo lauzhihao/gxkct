@@ -216,7 +216,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
           const parentMajorId = majorId
 
           if (!courseId) {
-            console.warn("[CourseMatrix] 缺少courseId")
+            console.warn("[CourseMatrix] Missing courseId")
             return
           }
 
@@ -251,27 +251,23 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
             projectTeachGoalApi.getProjectTeachGoal(String(courseId)),
           ])
 
-          console.log("[CourseMatrix] 课程目标API响应:", courseGoalsResponse)
           if (courseGoalsResponse.data) {
             setCourseGoals(courseGoalsResponse.data)
           } else {
-            console.warn("[CourseMatrix] 课程目标数据为空或加载失败:", courseGoalsResponse.error)
+            console.warn("[CourseMatrix] Empty or failed course goals response:", courseGoalsResponse.error)
           }
 
-          console.log("[CourseMatrix] 课点列表API响应:", coursePointsResponse)
           if (coursePointsResponse.data) {
             setCoursePointsList(coursePointsResponse.data)
           } else {
-            console.warn("[CourseMatrix] 课点列表为空或加载失败:", coursePointsResponse.error)
+            console.warn("[CourseMatrix] Empty or failed course points response:", coursePointsResponse.error)
           }
 
-          console.log("[CourseMatrix] 专业矩阵API响应:", majorMatrixResponse)
-          console.log("[CourseMatrix] 专业详情API响应:", majorDetailResponse)
           if (majorMatrixResponse.error) {
-            console.warn("[CourseMatrix] 专业矩阵加载失败:", majorMatrixResponse.error)
+            console.warn("[CourseMatrix] Failed to load major matrix:", majorMatrixResponse.error)
             setMajorIndicators([])
           } else if (majorDetailResponse.error) {
-            console.warn("[CourseMatrix] 专业详情加载失败:", majorDetailResponse.error)
+            console.warn("[CourseMatrix] Failed to load major detail:", majorDetailResponse.error)
             setMajorIndicators([])
           } else {
             const majorMatrixItems = Array.isArray(majorMatrixResponse.data) ? majorMatrixResponse.data : []
@@ -295,7 +291,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
               const requirementId = String(requirement.id)
               const requirementDescription = String(requirement.description)
               if (!Array.isArray(requirement.children)) {
-                console.warn("[CourseMatrix] 专业详情中的指标点列表不是数组:", requirement)
+                console.warn("[CourseMatrix] Major requirement children is not an array:", requirement)
                 return
               }
 
@@ -319,21 +315,19 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
             setMajorIndicators(nextMajorIndicators)
           }
 
-          console.log("[CourseMatrix] 教学目标与指标点关系API响应:", teachingObjectiveIndicatorsResponse)
           if (teachingObjectiveIndicatorsResponse.data) {
             setTeachingObjectiveIndicatorMap(teachingObjectiveIndicatorsResponse.data)
           } else {
-            console.warn("[CourseMatrix] 教学目标与指标点关系为空或加载失败:", teachingObjectiveIndicatorsResponse.error)
+            console.warn("[CourseMatrix] Empty or failed teaching objective indicators response:", teachingObjectiveIndicatorsResponse.error)
           }
 
-          console.log("[CourseMatrix] 项目和教学目标API响应:", projectTeachGoalResponse)
           if (projectTeachGoalResponse.data) {
             setProjectTeachGoalData(projectTeachGoalResponse.data)
           } else {
-            console.warn("[CourseMatrix] 项目和教学目标数据为空或加载失败:", projectTeachGoalResponse.error)
+            console.warn("[CourseMatrix] Empty or failed project teach goal response:", projectTeachGoalResponse.error)
           }
         } catch (error) {
-          console.error("[CourseMatrix] 加载数据失败:", error)
+          console.error("[CourseMatrix] Failed to load matrix data:", error)
         } finally {
           setIsLoadingProjectTeachGoal(false)
           setIsLoadingCoursePoints(false)
@@ -364,7 +358,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
       const loadMatrix = async () => {
         try {
           if (!courseId) {
-            console.warn("[CourseMatrix] 缺少courseId")
+            console.warn("[CourseMatrix] Missing courseId")
             return
           }
 
@@ -375,7 +369,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
             syncCourseMatrixState(transformedData)
           }
         } catch (error) {
-          console.error("[CourseMatrix] 加载课程矩阵失败:", error)
+          console.error("[CourseMatrix] Failed to load course matrix:", error)
         }
       }
 
@@ -396,14 +390,14 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
     if (projectTeachGoalResponse.data) {
       setProjectTeachGoalData(projectTeachGoalResponse.data)
     } else {
-      console.warn("[CourseMatrix] 刷新项目和教学目标数据失败:", projectTeachGoalResponse.error)
+      console.warn("[CourseMatrix] Failed to refresh project teach goal data:", projectTeachGoalResponse.error)
     }
 
     if (courseMatrixResponse.data && Array.isArray(courseMatrixResponse.data)) {
       const refreshedMatrix = buildCourseMatrixRecordFromItems(courseMatrixResponse.data)
       syncCourseMatrixState(refreshedMatrix)
     } else {
-      console.warn("[CourseMatrix] 刷新课程矩阵数据失败:", courseMatrixResponse.error)
+      console.warn("[CourseMatrix] Failed to refresh course matrix data:", courseMatrixResponse.error)
     }
   }, [buildCourseMatrixRecordFromItems, syncCourseMatrixState])
 
@@ -517,7 +511,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
         const response = await courseMatrixApi.updateCourseMatrix(node.id, payload)
 
         if (response.error) {
-          console.error("[CourseMatrix] 保存课程矩阵失败:", response.error)
+          console.error("[CourseMatrix] Failed to save course matrix:", response.error)
           showError("课程矩阵保存失败")
           return
         }
@@ -530,7 +524,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
           setIsEditingCourseMatrix(false)
         }
       } catch (error) {
-        console.error("[CourseMatrix] 保存课程矩阵异常:", error)
+        console.error("[CourseMatrix] Error saving course matrix:", error)
         showError("课程矩阵保存失败")
       } finally {
         setIsSavingCourseMatrix(false)
@@ -721,7 +715,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
       setCoursePointFooterMessage(null)
       showSuccess("课点创建成功")
     } catch (error) {
-      console.error("[CoursePoints] 创建课点异常:", error)
+      console.error("[CoursePoints] Error creating course point:", error)
       showError("创建课点失败，请重试")
     } finally {
       setIsSavingNewCoursePoint(false)
@@ -809,7 +803,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
       setSmartParseInput("")
       setIsSmartParseExpanded(false)
     } catch (error) {
-      console.error("[CoursePoints] 智能解析课点异常:", error)
+      console.error("[CoursePoints] Error smart-parsing course points:", error)
       showError("智能解析课点失败，请重试")
     } finally {
       setIsSmartParsingCoursePoints(false)
@@ -989,7 +983,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
     setSelectedCoursePointIds(new Set())
       showSuccess(`成功删除 ${deleteCount} 个课点`)
     } catch (error) {
-      console.error("[CoursePoints] 批量删除课点异常:", error)
+      console.error("[CoursePoints] Error batch-deleting course points:", error)
       showError("删除课点失败，请重试")
     } finally {
       setIsDeletingCoursePoints(false)
@@ -1030,7 +1024,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
         setEditingCoursePointData({})
         showSuccess("课点更新成功")
       } catch (error) {
-        console.error("[CoursePoints] 更新课点异常:", error)
+        console.error("[CoursePoints] Error updating course point:", error)
         showError("更新课点失败，请重试")
       } finally {
         setIsSavingEditingCoursePoint(false)
@@ -1060,7 +1054,7 @@ export const useCourseMatrixData = ({ node, majorId, refreshToken }: UseCourseMa
         setCoursePointsList((prev) => prev.filter((cp) => cp.id !== coursePointId))
         showSuccess("课点删除成功")
       } catch (error) {
-        console.error("[CoursePoints] 删除课点异常:", error)
+        console.error("[CoursePoints] Error deleting course point:", error)
         showError("删除课点失败，请重试")
       } finally {
         setDeletingCoursePointId(null)

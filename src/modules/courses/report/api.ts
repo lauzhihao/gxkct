@@ -52,85 +52,49 @@ function withQuery(endpoint: string, params: Record<string, string | number | bo
   return url.toString()
 }
 
-export async function getCourseIntro(courseId: number): Promise<string> {
-  const url = withQuery("/api/beginreport/getcourseintro", { courseid: courseId })
-  return requestJson<string>(url, {
+function getReport<T>(endpoint: string, courseId?: number): Promise<T> {
+  const url = courseId !== undefined
+    ? withQuery(endpoint, { courseid: courseId })
+    : buildApiUrl(endpoint)
+  return requestJson<T>(url, {
     method: "GET",
     headers: createHeaders(),
   })
 }
 
-export async function getAdditionalInfo(courseId: number): Promise<AdditionalInfoResponse> {
-  const url = withQuery("/api/beginreport/getadditionalinfo", { courseid: courseId })
-  return requestJson<AdditionalInfoResponse>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getCourseIntro = (courseId: number): Promise<string> =>
+  getReport<string>("/api/beginreport/getcourseintro", courseId)
 
-export async function getGraduateRequires(courseId: number): Promise<GraduateRequireNode[]> {
-  const url = withQuery("/api/beginreport/getrequires", { courseid: courseId })
-  return requestJson<GraduateRequireNode[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getAdditionalInfo = (courseId: number): Promise<AdditionalInfoResponse> =>
+  getReport<AdditionalInfoResponse>("/api/beginreport/getadditionalinfo", courseId)
 
-export async function getMajorMatrix(courseId: number): Promise<MajorMatrixItem[]> {
-  const url = withQuery("/api/beginreport/getmajormatrix", { courseid: courseId })
-  return requestJson<MajorMatrixItem[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getGraduateRequires = (courseId: number): Promise<GraduateRequireNode[]> =>
+  getReport<GraduateRequireNode[]>("/api/beginreport/getrequires", courseId)
 
-export async function getProjectList(courseId: number): Promise<ProjectListItem[]> {
-  const url = withQuery("/api/beginreport/projects", { courseid: courseId })
-  return requestJson<ProjectListItem[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getMajorMatrix = (courseId: number): Promise<MajorMatrixItem[]> =>
+  getReport<MajorMatrixItem[]>("/api/beginreport/getmajormatrix", courseId)
+
+export const getProjectList = (courseId: number): Promise<ProjectListItem[]> =>
+  getReport<ProjectListItem[]>("/api/beginreport/projects", courseId)
 
 export async function getProjectMatrix(courseId: number): Promise<ProjectMatrixItem[]> {
-  const url = buildApiUrl(`/api/v5/matrix/project-matrix/${courseId}`)
-  return requestJson<ProjectMatrixItem[]>(url, {
+  return requestJson<ProjectMatrixItem[]>(buildApiUrl(`/api/v5/matrix/project-matrix/${courseId}`), {
     method: "GET",
     headers: createHeaders(),
   })
 }
 
-export async function getCourseMatrixGoals(courseId: number): Promise<GraduateRequireNode[]> {
-  const url = buildApiUrl(`/api/v5/matrix/course-goals/${courseId}`)
-  return requestJson<GraduateRequireNode[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getCourseMatrixGoals = (courseId: number): Promise<GraduateRequireNode[]> =>
+  getReport<GraduateRequireNode[]>(`/api/v5/matrix/course-goals/${courseId}`)
 
-export async function getCourseMatrixItems(courseId: number): Promise<ProjectMatrixItem[]> {
-  const url = buildApiUrl(`/api/v5/matrix/course-matrix/${courseId}`)
-  return requestJson<ProjectMatrixItem[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getCourseMatrixItems = (courseId: number): Promise<ProjectMatrixItem[]> =>
+  getReport<ProjectMatrixItem[]>(`/api/v5/matrix/course-matrix/${courseId}`)
 
-export async function getPointMatrix(courseId: number): Promise<PointMatrixItem[]> {
-  const url = withQuery("/api/beginreport/getpointmatrix", { courseid: courseId })
-  return requestJson<PointMatrixItem[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getPointMatrix = (courseId: number): Promise<PointMatrixItem[]> =>
+  getReport<PointMatrixItem[]>("/api/beginreport/getpointmatrix", courseId)
 
-export async function getTaskGoal(courseId: number): Promise<TaskGoalGroup[]> {
-  const url = withQuery("/api/beginreport/gettaskgoal", { courseid: courseId })
-  return requestJson<TaskGoalGroup[]>(url, {
-    method: "GET",
-    headers: createHeaders(),
-  })
-}
+export const getTaskGoal = (courseId: number): Promise<TaskGoalGroup[]> =>
+  getReport<TaskGoalGroup[]>("/api/beginreport/gettaskgoal", courseId)
 
 export interface SaveAdditionalInfoPayload {
   id: number

@@ -200,7 +200,7 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
       const courseIdValue = node.id
 
       if (!courseIdValue) {
-        console.warn("[useProjectMatrix] 缺少courseId")
+        console.warn("[useProjectMatrix] Missing courseId")
         return
       }
 
@@ -210,9 +210,8 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
       // 获取项目矩阵数据（包含项目章节列表）
       const projectMatrixResponse = await projectMatrixApi.getProjectMatrixData(String(courseIdValue))
       if (projectMatrixResponse.error) {
-        console.error("[useProjectMatrix] 获取项目矩阵数据失败:", projectMatrixResponse.error)
+        console.error("[useProjectMatrix] Failed to load project matrix data:", projectMatrixResponse.error)
       } else if (projectMatrixResponse.data) {
-        console.log("[useProjectMatrix] 项目矩阵原始响应:", projectMatrixResponse.data)
         const rawData = projectMatrixResponse.data as unknown as {
           projects?: unknown[]
           data?: unknown
@@ -226,9 +225,8 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
           : ((rawData.data as ProjectMatrixDataResponse["data"]) || null)
 
         if (!responseData) {
-          console.warn("[useProjectMatrix] 项目矩阵响应结构异常:", projectMatrixResponse.data)
+          console.warn("[useProjectMatrix] Unexpected project matrix response structure:", projectMatrixResponse.data)
         } else {
-          console.log("[useProjectMatrix] data数组长度:", responseData.data?.length)
           const convertedData = convertToProjectMatrixData(responseData)
           setProjectMatrixData(convertedData)
         }
@@ -239,9 +237,9 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
         try {
           const ksaListResponse = await projectMatrixApi.getKsaList(String(majorIdValue), String(courseIdValue))
           if (ksaListResponse.error) {
-            console.error("[useProjectMatrix] 获取KSA列表失败:", ksaListResponse.error)
-            // 如果API调用失败，使用模拟数据
-            console.log("[useProjectMatrix] 使用模拟数据")
+            console.error("[useProjectMatrix] Failed to load KSA list:", ksaListResponse.error)
+            // Keep existing fallback data when KSA API returns an error.
+            console.log("[useProjectMatrix] Using fallback KSA data")
             const mockKsaData: KsaItem[] = [
               { id: 1, majorId: 0, courseUnitId: 0, title: "K", description: "知识点1", level: 1 },
               { id: 2, majorId: 0, courseUnitId: 0, title: "K", description: "知识点2", level: 2 },
@@ -256,7 +254,7 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
             setKsaListData(sortKsaListForState(ksaArray))
           }
         } catch (error) {
-          console.error("[useProjectMatrix] 获取KSA列表异常:", error)
+          console.error("[useProjectMatrix] Error loading KSA list:", error)
         } finally {
           setIsLoadingKsaList(false)
         }
@@ -264,7 +262,7 @@ export function useProjectMatrix(node: TreeNode, majorId?: string | number): Use
         setIsLoadingKsaList(false)
       }
     } catch (error) {
-      console.error("[useProjectMatrix] 加载数据异常:", error)
+      console.error("[useProjectMatrix] Error loading project matrix:", error)
     } finally {
       setIsLoadingProjectMatrix(false)
     }

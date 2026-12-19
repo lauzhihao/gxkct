@@ -14,6 +14,7 @@ import { sortByCoursePointTitle } from "@/modules/courses/utils/course-matrix-ut
 import { Button } from "@/shared/components/ui/button"
 import { SafeRichTextContent } from "@/shared/components/ui/safe-rich-text-content"
 import { showError, showSuccess } from "@/shared/utils/toast-utils"
+import { downloadBlob, parseFilenameFromContentDisposition } from "@/modules/courses/utils/download-utils"
 
 interface CourseSyllabusPreviewProps {
   courseId: number
@@ -102,36 +103,6 @@ function PreviewPage({ children, wide = false }: { children: ReactNode; wide?: b
   )
 }
 
-function parseFilenameFromContentDisposition(headerValue: string | null): string | null {
-  if (!headerValue) return null
-  const utf8Match = headerValue.match(/filename\*=UTF-8''([^;]+)/i)
-  if (utf8Match?.[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1])
-    } catch {
-      return utf8Match[1]
-    }
-  }
-  const asciiMatch = headerValue.match(/filename="?([^";]+)"?/i)
-  return asciiMatch?.[1] ?? null
-}
-
-function downloadBlob(blob: Blob, fileName: string): Promise<void> {
-  return new Promise((resolve) => {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  window.setTimeout(() => {
-    link.remove()
-    URL.revokeObjectURL(url)
-    resolve()
-  }, 400)
-  })
-}
-
 function normalizeText(value: string | null | undefined): string {
   if (!value) return ""
   return value
@@ -142,15 +113,7 @@ function normalizeText(value: string | null | undefined): string {
     .trim()
 }
 
-function resolveOptionalContent(value: string | null | undefined): string {
-  if (value === null || value === undefined) {
-    return ""
-  }
-
-  return value
-}
-
-function formatOptionalNumber(value: number | null | undefined): string {
+function formatOptionalText(value: string | number | null | undefined): string {
   if (value === null || value === undefined) {
     return ""
   }
@@ -180,14 +143,6 @@ function resolveCurrentSemesterName(): string {
   }
 
   return currentSemesterName
-}
-
-function formatScoreTableCell(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) {
-    return ""
-  }
-
-  return String(value)
 }
 
 type TeachingTimeScheduleRow = Record<string, string | number | null | undefined>
@@ -613,8 +568,8 @@ export function CourseSyllabusPreview({
   const fallbackScheduleData = buildTeachingTimeFallbackSchedule(courseDetail?.teachingTime)
   const scheduleData = fallbackScheduleData
   const examPercentType = normalizeText(courseDetail?.scoreType)
-  const mergedCourseIntro = resolveOptionalContent(courseDetail?.introduction)
-  const mergedCredits = formatOptionalNumber(courseDetail?.credits)
+  const mergedCourseIntro = formatOptionalText(courseDetail?.introduction)
+  const mergedCredits = formatOptionalText(courseDetail?.credits)
   const mergedLecturer = instructorNames.filter(Boolean).join("、")
   const mergedDepartment = departmentName
   const mergedTeachingClass = normalizeText(courseDetail?.teachingClass)
@@ -622,18 +577,18 @@ export function CourseSyllabusPreview({
   const mergedTeachingTime = scheduleData.data.length > 0
     ? "详见下方授课时间表"
     : resolveTeachingTimeDisplay(courseDetail?.teachingTime)
-  const mergedStudentCount = formatOptionalNumber(courseDetail?.studentCount)
-  const mergedTextbooks = resolveOptionalContent(courseDetail?.mainTextbook)
-  const mergedReferences = resolveOptionalContent(courseDetail?.referenceResources)
-  const mergedAttend = resolveOptionalContent(courseDetail?.attendancePolicy)
-  const mergedAssignment = resolveOptionalContent(courseDetail?.assignmentPolicy)
-  const mergedCriterion = resolveOptionalContent(courseDetail?.conductRequirements)
-  const mergedPractice = resolveOptionalContent(courseDetail?.practiceRequirements)
-  const mergedGroup = resolveOptionalContent(courseDetail?.teamworkRequirements)
-  const mergedPaper = resolveOptionalContent(courseDetail?.bonusRequirements)
-  const mergedOthers = resolveOptionalContent(courseDetail?.otherSuggestions)
-  const mergedExamWay = resolveOptionalContent(courseDetail?.assessmentForm)
-  const mergedExamDetail = resolveOptionalContent(courseDetail?.assessmentDescription)
+  const mergedStudentCount = formatOptionalText(courseDetail?.studentCount)
+  const mergedTextbooks = formatOptionalText(courseDetail?.mainTextbook)
+  const mergedReferences = formatOptionalText(courseDetail?.referenceResources)
+  const mergedAttend = formatOptionalText(courseDetail?.attendancePolicy)
+  const mergedAssignment = formatOptionalText(courseDetail?.assignmentPolicy)
+  const mergedCriterion = formatOptionalText(courseDetail?.conductRequirements)
+  const mergedPractice = formatOptionalText(courseDetail?.practiceRequirements)
+  const mergedGroup = formatOptionalText(courseDetail?.teamworkRequirements)
+  const mergedPaper = formatOptionalText(courseDetail?.bonusRequirements)
+  const mergedOthers = formatOptionalText(courseDetail?.otherSuggestions)
+  const mergedExamWay = formatOptionalText(courseDetail?.assessmentForm)
+  const mergedExamDetail = formatOptionalText(courseDetail?.assessmentDescription)
   const theoryPeriod = courseDetail?.theoryPeriod
   const practicePeriod = courseDetail?.practicePeriod
   const hasTheoryPeriod = theoryPeriod !== null && theoryPeriod !== undefined
@@ -794,7 +749,7 @@ export function CourseSyllabusPreview({
                       <tr key={`score-row-${rowIndex}`}>
                         {scoreTableHeaders.map((header, columnIndex) => (
                           <td key={`${header}-${columnIndex}`} className="border border-black px-2 py-1 text-center">
-                            {formatScoreTableCell(row[header])}
+                            {formatOptionalText(row[header])}
                           </td>
                         ))}
                       </tr>

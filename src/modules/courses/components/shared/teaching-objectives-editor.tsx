@@ -177,7 +177,7 @@ export function TeachingObjectivesEditor(props: TeachingObjectivesEditorProps) {
         setBaselineObjectives(state)
       }
     } catch (error) {
-      console.error("[TeachingObjectivesEditor] 同步教学目标失败:", error)
+      console.error("[TeachingObjectivesEditor] Failed to sync teaching objectives:", error)
     } finally {
       setIsSyncingObjectives(false)
     }
@@ -221,7 +221,7 @@ export function TeachingObjectivesEditor(props: TeachingObjectivesEditorProps) {
         await syncObjectivesFromServer()
       }
     } catch (error) {
-      console.error("[TeachingObjectivesEditor] 单条保存教学目标失败:", error)
+      console.error("[TeachingObjectivesEditor] Failed to save teaching objective:", error)
     } finally {
       setSavingObjectiveKeys((prev) => {
         const next = { ...prev }
@@ -278,7 +278,7 @@ export function TeachingObjectivesEditor(props: TeachingObjectivesEditorProps) {
         removeGoalObjective(goalId, objectiveId)
       }
     } catch (error) {
-      console.error("[TeachingObjectivesEditor] 单条删除教学目标失败:", error)
+      console.error("[TeachingObjectivesEditor] Failed to delete teaching objective:", error)
     } finally {
       setDeletingObjectiveKeys((prev) => {
         const next = { ...prev }

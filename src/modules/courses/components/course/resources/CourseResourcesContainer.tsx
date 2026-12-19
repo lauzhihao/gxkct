@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { RefreshCw, FolderPlus, Download, Copy, Scissors, Trash2, Search as SearchIcon, Upload } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { Empty, EmptyDescription, EmptyTitle } from "@/shared/components/ui/empty"
@@ -21,8 +22,16 @@ import {
 import { ResourceBreadcrumb } from "./ResourceBreadcrumb"
 import { ResourceSearchBar } from "./ResourceSearchBar"
 import { ResourceObjectList } from "./ResourceObjectList"
-import { ResourcePreviewDrawer } from "./ResourcePreviewDrawer"
-import { ResourceDestinationPickerDialog } from "./ResourceDestinationPickerDialog"
+
+const ResourcePreviewDrawer = dynamic(
+  () => import("./ResourcePreviewDrawer").then((mod) => mod.ResourcePreviewDrawer),
+  { ssr: false },
+)
+
+const ResourceDestinationPickerDialog = dynamic(
+  () => import("./ResourceDestinationPickerDialog").then((mod) => mod.ResourceDestinationPickerDialog),
+  { ssr: false },
+)
 import {
   canOpenResourcePasteDialog,
   canPasteResourceClipboard,
@@ -1372,7 +1381,7 @@ export function CourseResourcesContainer({ nodeId, courseEditable = false, owner
         </div>
       )}
       </div>
-      {resourceClipboard === null ? null : (
+      {resourceClipboard === null || !isDestinationPickerOpen ? null : (
         <ResourceDestinationPickerDialog
           nodeId={resourceClipboard.sourceNodeId}
           ownerType={resourceClipboard.sourceOwnerType}

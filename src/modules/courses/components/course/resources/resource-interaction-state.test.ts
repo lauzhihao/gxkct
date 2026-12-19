@@ -379,7 +379,7 @@ test("batch object list omits individual actions while normal mode exposes acces
 
   const normalModeGuards = objectListSource.match(/interactionMode === "normal"/g)
   const directActionRenderers = objectListSource.match(/<ResourceTileActions/g)
-  assert.equal(normalModeGuards?.length, 2)
+  assert.equal(normalModeGuards?.length, 3)
   assert.equal(directActionRenderers?.length, 2)
   assert.doesNotMatch(objectListSource, /ResourceTileMenu|DropdownMenu/)
   assert.doesNotMatch(objectListSource, /title=\{entry\.object\.name\}/)
@@ -406,7 +406,7 @@ test("batch object list omits individual actions while normal mode exposes acces
   assert.match(objectListSource, /const isListView = viewMode === "list"/)
   assert.match(objectListSource, /grid-cols-1[^"]*sm:grid-cols-2[^"]*xl:grid-cols-3/)
   assert.match(objectListSource, /const listClass = "[^"]*divide-y[^"]*"/)
-  assert.match(objectListSource, /const listClass = "[^"]*overflow-x-auto[^"]*"/)
+  assert.match(objectListSource, /const listClass = "[^"]*overflow-auto[^"]*"/)
   assert.match(
     objectListSource,
     /const listRowClass = "grid min-w-\[46rem\] grid-cols-\[minmax\(15rem,1fr\)_8rem_6rem_10rem_7rem\] items-center"/,
@@ -544,7 +544,7 @@ test("batch object list omits individual actions while normal mode exposes acces
   assert.match(containerSource, /clipboard\.items\.filter\(\(item\) => item\.fingerprint === null\)/)
   assert.match(containerSource, /sourceNodeId[\s\S]*sourceOwnerType[\s\S]*sourceFolderId/)
   assert.match(containerSource, /\[nodeId, normalizedOwnerType\]/)
-  assert.match(containerSource, /import \{ ResourceDestinationPickerDialog \}/)
+  assert.match(containerSource, /const ResourceDestinationPickerDialog = dynamic\(\s*\(\) => import\("\.\/ResourceDestinationPickerDialog"\)/)
   assert.match(containerSource, /setIsDestinationPickerOpen\(true\)/)
   assert.match(
     containerSource,

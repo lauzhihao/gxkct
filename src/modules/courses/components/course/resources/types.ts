@@ -84,15 +84,3 @@ export interface ResourceObjectListProps {
   canReorder?: boolean
   onReorderFile?: (draggedId: string, targetId: string) => void
 }
-
-export interface FileListItem {
-  id: string
-  name: string
-  size: string
-  date: string
-}
-
-export interface FileListProps {
-  files: FileListItem[]
-  onFileClick: (file: FileListItem) => void
-}

@@ -51,7 +51,7 @@ export function CourseMajorMatrix({ node, majorNode, majorId, courseEditable = f
         setMatrixData(matrixResponse.data)
       }
     } catch (error) {
-      console.error("[CourseMajorMatrix] 加载数据失败:", error)
+      console.error("[CourseMajorMatrix] Failed to load data:", error)
     }
   }, [majorId, node?.id])
 
@@ -103,9 +103,9 @@ export function CourseMajorMatrix({ node, majorNode, majorId, courseEditable = f
       }))
 
       await api.matrices.updateMajorMatrix(String(node.id), saveData)
-      console.log("[CourseMajorMatrix] 专业矩阵保存成功")
+      console.log("[CourseMajorMatrix] Major matrix saved")
     } catch (error) {
-      console.error("保存专业矩阵数据失败:", error)
+      console.error("[CourseMajorMatrix] Failed to save major matrix:", error)
     } finally {
       setIsSavingMatrix(false)
 
