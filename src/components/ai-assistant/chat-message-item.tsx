@@ -8,8 +8,7 @@
 
 import { useRef, useEffect, useMemo } from "react"
 import Image from "next/image"
-import ReactMarkdown from "react-markdown"
-import remarkGfm from "remark-gfm"
+import { MarkdownRenderer } from "@/shared/components/ui/markdown-renderer"
 import { ChevronDown, ChevronUp, FileText, LayoutGrid, MousePointerClick } from "lucide-react"
 import type { ChatMessage, LinkedElementInfo } from "@/types/ai-assistant"
 import { formatRelativeTime } from "@/shared/utils/date-utils"
@@ -274,7 +273,7 @@ function AssistantMessage({
               {streamingText ? <span className="ai-streaming-caret" aria-hidden="true" /> : null}
             </div>
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentToRender}</ReactMarkdown>
+            <MarkdownRenderer>{contentToRender}</MarkdownRenderer>
           )}
         </div>
       )}

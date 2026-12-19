@@ -43,7 +43,6 @@
     "@tiptap/starter-kit": "^3.20.1",
     "@types/dagre": "^0.7.53",
     "@xyflow/react": "^12.10.0",
-    "autoprefixer": "^10.4.20",
     "class-variance-authority": "^0.7.1",
     "classnames": "latest",
     "clsx": "^2.1.1",

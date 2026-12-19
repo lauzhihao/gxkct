@@ -325,7 +325,7 @@ export function KsaDialog({
     })
 
     return () => cancelAnimationFrame(frame)
-  }, [ksaDialogOpen, courseKey, dialogContent, draftRows])
+  }, [ksaDialogOpen, courseKey, dialogContent, draftRows, lastClickedKsaIdsRef])
 
   useEffect(() => {
     const activeTimers = batchSummaryTimerRef.current

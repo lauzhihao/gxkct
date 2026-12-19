@@ -10,8 +10,7 @@ import { Loader2, Eye, Edit3 } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { Textarea } from "@/shared/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs"
-import ReactMarkdown from "react-markdown"
-import remarkGfm from "remark-gfm"
+import { MarkdownRenderer } from "@/shared/components/ui/markdown-renderer"
 import type { SourceDocumentCardData } from "./canvas-elements/types"
 import { canvasApi } from "@/lib/api/canvas-api"
 import { toast } from "sonner"
@@ -218,9 +217,9 @@ export function CanvasSourceDocumentEditor({
 
             <TabsContent value="preview" className="flex-1 overflow-auto m-0 px-6 py-4">
               <div className="prose prose-sm max-w-none dark:prose-invert">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <MarkdownRenderer>
                   {content || "*暂无内容*"}
-                </ReactMarkdown>
+                </MarkdownRenderer>
               </div>
             </TabsContent>
           </Tabs>
