@@ -1,5 +1,6 @@
 "use client"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
+import dynamic from "next/dynamic"
 import type { DetailPanelProps } from "@/components/detail-panel/types"
 import { convertCourseToCanvasComplete } from "@/lib/utils/course-to-canvas"
 import { Calendar, History, Pencil, Trash2, User, ClipboardCheck, FolderOpen, Grid3x3, Info } from "lucide-react"
@@ -20,7 +21,6 @@ import {
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog"
 import { showError, showSuccess } from "@/shared/utils/toast-utils"
-import AddCourseForm from "@/components/add-course-form"
 import { api, type CombinedCourseDetail, type CourseGoal, type SaveCourseUnitRequest } from "@/lib/api"
 import { courseApiService } from "@/modules/courses/api"
 import { courseGoalsApi } from "@/modules/courses/api/courseGoalsApi"
@@ -29,13 +29,42 @@ import { CourseGoals } from "@/modules/courses/components/course/course-goals"
 import { CoursePoints } from "@/modules/courses/components/course/course-points"
 import { CourseKsa } from "@/modules/courses/components/course/course-ksa"
 import { CourseChapters } from "@/modules/courses/components/course/course-chapters"
-import { CourseSyllabusPreview } from "@/modules/courses/components/course/course-syllabus-preview"
-import { CourseResources } from "@/modules/courses/components/course/resources/course-resources"
-import { CourseSupervision } from "@/modules/courses/components/course/supervision/course-supervision"
-import { CourseThreeLevelMatrix } from "@/modules/courses/components/course/matrix/course-three-level-matrix"
-import { EditHistoryDialog } from "@/modules/courses/components/dialogs/edit-history-dialog"
-import { TeachingObjectivesEditor } from "@/modules/courses/components/shared/teaching-objectives-editor"
 import type { TeachingObjectiveFilterData } from "@/modules/courses/model/course-matrix"
+
+const AddCourseForm = dynamic(() => import("@/components/add-course-form"), {
+  ssr: false,
+  loading: () => <LoadingState title="加载中" />,
+})
+
+const CourseSyllabusPreview = dynamic(
+  () => import("@/modules/courses/components/course/course-syllabus-preview").then((mod) => mod.CourseSyllabusPreview),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const CourseResources = dynamic(
+  () => import("@/modules/courses/components/course/resources/course-resources").then((mod) => mod.CourseResources),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const CourseSupervision = dynamic(
+  () => import("@/modules/courses/components/course/supervision/course-supervision").then((mod) => mod.CourseSupervision),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const CourseThreeLevelMatrix = dynamic(
+  () => import("@/modules/courses/components/course/matrix/course-three-level-matrix").then((mod) => mod.CourseThreeLevelMatrix),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
+
+const EditHistoryDialog = dynamic(
+  () => import("@/modules/courses/components/dialogs/edit-history-dialog").then((mod) => mod.EditHistoryDialog),
+  { ssr: false },
+)
+
+const TeachingObjectivesEditor = dynamic(
+  () => import("@/modules/courses/components/shared/teaching-objectives-editor").then((mod) => mod.TeachingObjectivesEditor),
+  { ssr: false, loading: () => <LoadingState title="加载中" /> },
+)
 import { getCourseCache } from "@/shared/utils/course-cache"
 import { getCourseTypeId } from "@/shared/utils/data-transform"
 import { useActivePageTracker } from "@/shared/hooks/use-active-page-tracker"
@@ -303,7 +332,7 @@ const loadTreeFromLocalStorage = (): TreeNode | null => {
         return parsed
       }
     } catch (error) {
-      console.warn(`[CourseDetail] 解析本地树数据失败，key=${storageKey}:`, error)
+      console.warn(`[CourseDetail] Failed to parse cached tree data, key=${storageKey}:`, error)
     }
   }
 
@@ -424,12 +453,22 @@ export function CourseDetail({
   const currentCourseDetailRequestKeyRef = useRef("")
   const courseEditableRef = useRef(courseEditable)
   const semesterReadonlyRef = useRef(isSemesterReadonly)
+  const deleteNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const currentCourseDetailRequestKey = createCourseDetailRequestKey(courseNodeId, selectedSemesterId)
 
   currentCourseNodeIdRef.current = courseNodeId
   currentCourseDetailRequestKeyRef.current = currentCourseDetailRequestKey
   courseEditableRef.current = courseEditable
   semesterReadonlyRef.current = isSemesterReadonly
+
+  useEffect(() => {
+    return () => {
+      if (deleteNavTimerRef.current !== null) {
+        clearTimeout(deleteNavTimerRef.current)
+        deleteNavTimerRef.current = null
+      }
+    }
+  }, [])
 
   // [MOD] 开课学期：从后端返回的 courseDetail 中直接获取，不再前端计算
   const semesterDisplay = useMemo(() => {
@@ -502,14 +541,13 @@ export function CourseDetail({
     try {
       const courseId = courseNodeId
       if (!courseId) {
-        console.error("[CourseDetail] 无法获取课程ID")
+        console.error("[CourseDetail] Missing courseId")
         setCourseDetailData(null)
         setCourseLoadError("无法获取课程ID")
         return false
       }
 
       const requestedCourseId = parseCourseNodeId(courseId, "Current course id")
-      console.log(`[CourseDetail] 开始加载课程详情，courseId: ${requestedCourseId}`)
       const response = await courseApiService.getCourseDetail(String(requestedCourseId), selectedSemesterId)
       if (response.data) {
         const responseCourseId = parseRequiredPositiveInteger(
@@ -523,7 +561,6 @@ export function CourseDetail({
           return false
         }
 
-        console.log("[CourseDetail] 课程详情加载成功")
         acceptedCourseDetailIdentityRef.current = {
           requestKey,
           courseId: responseCourseId,
@@ -538,7 +575,7 @@ export function CourseDetail({
         return false
       }
 
-      console.error("[CourseDetail] 课程详情返回为空")
+      console.error("[CourseDetail] Empty course detail response")
       setCourseDetailData(null)
       setCourseGoals([])
       setHasLoadedCourseGoals(false)
@@ -549,7 +586,7 @@ export function CourseDetail({
         return false
       }
 
-      console.error("[CourseDetail] 加载课程详情失败:", error)
+      console.error("[CourseDetail] Failed to load course detail:", error)
       acceptedCourseDetailIdentityRef.current = null
       setCourseDetailData(null)
       setCourseGoals([])
@@ -595,7 +632,7 @@ export function CourseDetail({
         || acceptedCourseDetailIdentity.requestKey !== requestKey
         || acceptedCourseDetailIdentity.data !== courseDetailData
       ) {
-        console.warn("[CourseDetail] 无法获取课程ID或专业ID")
+        console.warn("[CourseDetail] Missing courseId or majorId for course goals")
         if (isLatestGoalsRequest()) {
           setHasLoadedCourseGoals(false)
         }
@@ -603,14 +640,12 @@ export function CourseDetail({
       }
 
       const requestedCourseId = parseCourseNodeId(courseId, "Current course id")
-      console.log(`[CourseDetail] 开始加载教学目标，courseId: ${requestedCourseId}, majorId: ${majorId}`)
       const response = await courseGoalsApi.getCourseMatrixHeaderGoals(String(requestedCourseId))
       if (!isLatestGoalsRequest()) {
         return false
       }
 
       if (response.data) {
-        console.log(`[CourseDetail] 教学目标加载成功:`, response.data.length)
         setCourseGoals(response.data)
         setHasLoadedCourseGoals(true)
         if (options?.refreshMatrix) {
@@ -626,7 +661,7 @@ export function CourseDetail({
         return false
       }
 
-      console.error("[CourseDetail] 加载教学目标失败:", error)
+      console.error("[CourseDetail] Failed to load course goals:", error)
       setHasLoadedCourseGoals(false)
       return false
     }
@@ -963,10 +998,12 @@ export function CourseDetail({
       if (selectedNodePath && selectedNodePath.length > 0 && onNodeSelect) {
         const majorNode = selectedNodePath.find((node) => node.nodeType === "major")
         if (majorNode) {
-          // 先关闭详情面板
           onNodeSelect(null)
-          // 使用 setTimeout 保证面板关闭动画完成后再选择专业
-          setTimeout(() => {
+          if (deleteNavTimerRef.current !== null) {
+            clearTimeout(deleteNavTimerRef.current)
+          }
+          deleteNavTimerRef.current = setTimeout(() => {
+            deleteNavTimerRef.current = null
             onNodeSelect(majorNode)
           }, 300)
         }
@@ -1038,17 +1075,6 @@ export function CourseDetail({
         const supportedIndicatorLevelById = new Map<number, "strong" | "weak">()
         const majorMatrixItems = Array.isArray(majorMatrixRes.data) ? majorMatrixRes.data : []
 
-        console.log("[CourseDetail][Debug] 矩阵原始数据摘要:", {
-          courseId: String(courseId),
-          majorId: String(majorId || ""),
-          courseMatrixCount: courseMatrixItems?.length || 0,
-          graduateRequireIds: (courseMatrixItems || []).map((item) => Number(item.graduateRequireId)),
-          relates: (courseMatrixItems || []).map((item) => item.relate?.relate),
-          majorMatrixCount: majorMatrixItems.length,
-          majorMatrixGraduateRequireIds: majorMatrixItems.map((item) => Number(item.graduateRequireId)),
-          majorMatrixRelates: majorMatrixItems.map((item) => Number(item.relate)),
-        })
-
         // 主路径：使用专业矩阵中的 graduateRequireId（即指标点ID）识别已建立支撑关系
         majorMatrixItems.forEach((item) => {
           const indicatorId = Number(item.graduateRequireId)
@@ -1064,40 +1090,14 @@ export function CourseDetail({
 
         // 严格校验：未配置任何毕业要求支撑关系时，禁止进入画布
         if (supportedIndicatorLevelById.size === 0 && !hasLegacySupportKeys) {
-          console.warn("[CourseDetail] 当前课程未配置毕业要求支撑关系，阻止进入画布")
+          console.warn("[CourseDetail] Missing graduation requirement support; blocking canvas entry")
           return null
         }
 
-        console.log("[CourseDetail][Debug] 支撑指标点映射(按 indicatorId):", {
-          size: supportedIndicatorLevelById.size,
-          entries: Array.from(supportedIndicatorLevelById.entries()).map(([indicatorId, supportLevel]) => ({
-            indicatorId,
-            supportLevel,
-          })),
-          legacyKeyCount: Object.keys(indicatorSupportLevels).length,
-        })
-
         let graduationSupportData: GraduationSupportData | undefined
         const majorRequirements = majorDetailRes.data?.requiresVOS
-        if (Array.isArray(majorRequirements)) {
-          console.log("[CourseDetail][Debug] 专业毕业要求摘要:", {
-            requirementCount: majorRequirements.length,
-            requirements: majorRequirements.map((req: { id?: number; children?: Array<{ id?: number }> }) => ({
-              requirementId: Number(req.id) || 0,
-              childCount: req.children?.length || 0,
-              indicatorIds: (req.children || []).map((child) => Number(child.id)).filter(id => Number.isFinite(id) && id > 0),
-            })),
-          })
-        } else {
-          console.log("[CourseDetail][Debug] 专业毕业要求为空或非数组")
-        }
 
         if (Array.isArray(majorRequirements) && majorRequirements.length > 0 && (supportedIndicatorLevelById.size > 0 || hasLegacySupportKeys)) {
-          let matchedByIndicatorId = 0
-          let matchedByLegacyKey = 0
-          let unmatchedCount = 0
-          const unmatchedExamples: number[] = []
-
           const requirements = majorRequirements
             .map((req: { id?: number; description?: string; children?: Array<{ id?: number; description?: string }> }) => ({
               id: Number(req.id) || 0,
@@ -1109,34 +1109,13 @@ export function CourseDetail({
                   if (!Number.isFinite(requirementId) || requirementId <= 0) return null
                   if (!Number.isFinite(indicatorId) || indicatorId <= 0) return null
 
-                  // 新数据路径：按指标点 ID 直接匹配
                   let supportLevel = supportedIndicatorLevelById.get(indicatorId)
-                  let matchedFrom: "indicatorId" | "legacyKey" | "none" = "none"
-                  if (supportLevel) {
-                    matchedFrom = "indicatorId"
-                  }
-
-                  // 旧数据兼容：若未命中，再按 requirementId-indicatorIndex 匹配
                   if (!supportLevel) {
-                    const supportKey = `${requirementId}-${index}`
-                    supportLevel = indicatorSupportLevels[supportKey]
-                    if (supportLevel) {
-                      matchedFrom = "legacyKey"
-                    }
+                    supportLevel = indicatorSupportLevels[`${requirementId}-${index}`]
                   }
 
                   if (supportLevel !== "strong" && supportLevel !== "weak") {
-                    unmatchedCount++
-                    if (unmatchedExamples.length < 20) {
-                      unmatchedExamples.push(indicatorId)
-                    }
                     return null
-                  }
-
-                  if (matchedFrom === "indicatorId") {
-                    matchedByIndicatorId++
-                  } else if (matchedFrom === "legacyKey") {
-                    matchedByLegacyKey++
                   }
 
                   return {
@@ -1149,13 +1128,6 @@ export function CourseDetail({
             }))
             .filter((req: { indicators: Array<unknown> }) => req.indicators.length > 0)
 
-          console.log("[CourseDetail][Debug] 指标点匹配结果:", {
-            matchedByIndicatorId,
-            matchedByLegacyKey,
-            unmatchedCount,
-            unmatchedExamples,
-          })
-
           if (requirements.length > 0) {
             graduationSupportData = {
               id: "graduation_support_loaded",
@@ -1167,73 +1139,19 @@ export function CourseDetail({
               majorName: organizationInfo.majorName,
               requirements,
             }
-
-            console.log("[CourseDetail][Debug] 写入画布前专业矩阵数据摘要:", {
-              organizationSource: organizationFromSelectedPath ? "selectedNodePath" : "treeTraversalFallback",
-              organizationInfo,
-              requirementCount: requirements.length,
-              indicatorCount: requirements.reduce((sum: number, req: { indicators?: Array<unknown> }) => sum + (req.indicators?.length || 0), 0),
-              indicatorsPreview: requirements
-                .flatMap((req: { id: number; indicators: Array<{ id: number; supportLevel: "strong" | "weak" }> }) =>
-                  req.indicators.map((ind) => ({
-                    requirementId: req.id,
-                    indicatorId: ind.id,
-                    supportLevel: ind.supportLevel,
-                  }))
-                )
-                .slice(0, 20),
-            })
-          } else {
-            console.log("[CourseDetail][Debug] 未生成 graduationSupportData: 匹配后 requirements 为空")
           }
-        } else {
-          console.log("[CourseDetail][Debug] 跳过生成 graduationSupportData:", {
-            hasMajorRequirements: Array.isArray(majorRequirements) && majorRequirements.length > 0,
-            supportedIndicatorByIdSize: supportedIndicatorLevelById.size,
-            hasLegacySupportKeys,
-          })
         }
-
-        const matrixFetchDurationMs = performance.now() - matrixFetchStart
 
         if (courseMatrixItems || projectMatrixApiData || graduationSupportData) {
           matrixData = { courseMatrixItems, projectMatrixApiData, graduationSupportData }
-          console.log("[CourseDetail] 矩阵数据加载完成:", {
-            fetchDurationMs: Number(matrixFetchDurationMs.toFixed(1)),
-            courseMatrixCount: courseMatrixItems?.length || 0,
-            projectCount: projectMatrixApiData?.projects?.length || 0,
-            projectRowsCount: projectMatrixApiData?.data?.length || 0,
-            ksaCount: projectMatrixApiData?.ksas?.length || 0,
-            graduationIndicatorCount: graduationSupportData?.requirements?.reduce((sum, req) => sum + req.indicators.length, 0) || 0,
-          })
-        } else {
-          console.log("[CourseDetail] 矩阵数据为空:", {
-            fetchDurationMs: Number(matrixFetchDurationMs.toFixed(1)),
-          })
         }
       } catch (error) {
-        console.error("[CourseDetail] 加载矩阵数据失败，将继续不带矩阵数据:", error)
+        console.error("[CourseDetail] Failed to load matrix data; continuing without matrix:", error)
       }
 
-      const convertStart = performance.now()
       const canvasData = convertCourseToCanvasComplete(courseDetailData, courseGoals, matrixData)
-      const convertDurationMs = performance.now() - convertStart
-      const totalDurationMs = performance.now() - prepareStart
-      const objectiveCount = (courseGoals || []).reduce((sum, goal) => sum + (goal.children?.length || 0), 0)
-      const hitIndicatorCount = matrixData?.graduationSupportData?.requirements?.reduce((sum, req) => sum + req.indicators.length, 0) || 0
-      const renderedSupportData = canvasData.elements.find(el => el.type === "graduation_support")?.data as GraduationSupportData | undefined
-      const renderedIndicatorCount = renderedSupportData?.requirements?.reduce((sum, req) => sum + req.indicators.length, 0) || 0
-
-      console.log("[CourseDetail] 转换课程数据到画布格式:", {
-        convertDurationMs: Number(convertDurationMs.toFixed(1)),
-        totalDurationMs: Number(totalDurationMs.toFixed(1)),
-        elementsCount: canvasData.elements.length,
-        edgesCount: canvasData.edges.length,
-        objectiveCount,
-        hitIndicatorCount,
-        renderedIndicatorCount,
-      })
-
+      void prepareStart
+      void matrixFetchStart
       return canvasData
     }
 
@@ -1369,18 +1287,8 @@ export function CourseDetail({
     )
   }
 
-  // 从课程详情中获取专业名称，优先从缓存获取
   const majorName = courseCache?.majorName || courseNameData.major || "未设置"
-
-  // 获取讲师数组 - 从缓存中读取
-  const getInstructors = () => {
-    return instructorNames
-  }
-
-  // 判断讲师是否已设置
-  const isInstructorSet = () => {
-    return courseCache?.instructors && courseCache.instructors.length > 0
-  }
+  const hasInstructors = Boolean(courseCache?.instructors && courseCache.instructors.length > 0)
 
   // 如果正在编辑教学目标，显示TeachingObjectivesEditor
   if (isEditingTeachingObjectives) {
@@ -1422,23 +1330,23 @@ export function CourseDetail({
                     {courseNameData.name}
                   </h2>
                   <div className="flex flex-wrap gap-1 items-center">
-                    {getInstructors().map((instructor, index) => (
+                    {instructorNames.map((instructor, index) => (
                       <div
                         key={index}
                         className={cn(
                           "flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] border text-[11.5px]",
-                          isInstructorSet()
+                          hasInstructors
                             ? "bg-primary border-primary"
                             : "bg-muted border-muted-foreground/30",
                         )}
                       >
                         <User className={cn(
                           "w-3 h-3",
-                          isInstructorSet() ? "text-white" : "text-muted-foreground",
+                          hasInstructors ? "text-white" : "text-muted-foreground",
                         )} />
                         <span className={cn(
                           "font-medium",
-                          isInstructorSet() ? "text-white" : "text-muted-foreground",
+                          hasInstructors ? "text-white" : "text-muted-foreground",
                         )}>
                           {instructor}
                         </span>
@@ -1504,7 +1412,7 @@ export function CourseDetail({
           </div>
         </div>
 
-        {numericCourseId > 0 && (
+        {numericCourseId > 0 && showEditHistory && (
           <EditHistoryDialog
             open={showEditHistory}
             onOpenChange={setShowEditHistory}
@@ -1570,28 +1478,34 @@ export function CourseDetail({
               value="resources"
               className="space-y-4 mt-4 px-6 data-[state=active]:has-[[data-resource-view=list]]:flex data-[state=active]:has-[[data-resource-view=list]]:min-h-0 data-[state=active]:has-[[data-resource-view=list]]:flex-col"
             >
-              <CourseResources nodeId={courseNode.id || courseNode.nodeId} courseEditable={courseEditable} />
+              {activeTab === "resources" && (
+                <CourseResources nodeId={courseNode.id || courseNode.nodeId} courseEditable={courseEditable} />
+              )}
             </TabsContent>
 
             <TabsContent value="matrix" className="space-y-4 mt-2 px-6">
-              <CourseThreeLevelMatrix
-                node={courseNode}
-                onUpdateNode={onUpdateNode}
-                treeData={treeData}
-                majorId={majorId}
-                refreshToken={matrixRefreshToken}
-                courseEditable={courseEditable}
-                onEditTeachingObjectives={(filterData) => {
-                  setTeachingObjectiveFilterData(filterData)
-                  setIsEditingTeachingObjectives(true)
-                }}
-                activeMatrixTab={activeMatrixTab}
-                onActiveMatrixTabChange={setActiveMatrixTab}
-              />
+              {activeTab === "matrix" && (
+                <CourseThreeLevelMatrix
+                  node={courseNode}
+                  onUpdateNode={onUpdateNode}
+                  treeData={treeData}
+                  majorId={majorId}
+                  refreshToken={matrixRefreshToken}
+                  courseEditable={courseEditable}
+                  onEditTeachingObjectives={(filterData) => {
+                    setTeachingObjectiveFilterData(filterData)
+                    setIsEditingTeachingObjectives(true)
+                  }}
+                  activeMatrixTab={activeMatrixTab}
+                  onActiveMatrixTabChange={setActiveMatrixTab}
+                />
+              )}
             </TabsContent>
 
             <TabsContent value="supervision" className="space-y-4 mt-4 px-6">
-              <CourseSupervision courseId={courseNode.id || courseNode.nodeId} collegeId={collegeId} semesterId={selectedSemesterId} />
+              {activeTab === "supervision" && (
+                <CourseSupervision courseId={courseNode.id || courseNode.nodeId} collegeId={collegeId} semesterId={selectedSemesterId} />
+              )}
             </TabsContent>
           </Tabs>
         </div>

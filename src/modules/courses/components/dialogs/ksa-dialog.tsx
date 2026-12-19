@@ -3,7 +3,7 @@
  * 负责显示和管理KSA支撑关系
  */
 
-import { useEffect, useRef, useState } from "react"
+import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react"
 import { Plus, Check, X, Trash2, Eraser, Sparkles } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/shared/components/ui/dialog"
 import { Button } from "@/shared/components/ui/button"
@@ -60,7 +60,29 @@ function isKsaTitle(value: string): value is KsaTitle {
   return KSA_TITLES.includes(value as KsaTitle)
 }
 
-function buildKsaNormalizationContext<T extends KsaMutationItem>(items: readonly T[]) {
+function compareKsaItems(
+  left: { normalizedTitle: KsaTitle; level: number; id: number; originalIndex: number },
+  right: { normalizedTitle: KsaTitle; level: number; id: number; originalIndex: number },
+  compareTitle = false,
+): number {
+  if (compareTitle && left.normalizedTitle !== right.normalizedTitle) {
+    return KSA_TITLE_ORDER[left.normalizedTitle] - KSA_TITLE_ORDER[right.normalizedTitle]
+  }
+  if (left.level !== right.level) {
+    return left.level - right.level
+  }
+  const leftIsNewItem = left.id <= 0
+  const rightIsNewItem = right.id <= 0
+  if (leftIsNewItem !== rightIsNewItem) {
+    return leftIsNewItem ? 1 : -1
+  }
+  if (left.id > 0 && right.id > 0 && left.id !== right.id) {
+    return left.id - right.id
+  }
+  return left.originalIndex - right.originalIndex
+}
+
+function normalizeKsaWithLevels<T extends KsaMutationItem>(items: readonly T[]): Array<Omit<T, "title"> & { title: KsaTitle }> {
   const indexedItems = items.map((item, originalIndex) => ({
     ...item,
     originalIndex,
@@ -68,136 +90,56 @@ function buildKsaNormalizationContext<T extends KsaMutationItem>(items: readonly
   }))
 
   const nextLevelByIndex = new Map<number, number>()
-
   for (const ksaTitle of KSA_TITLES) {
     const itemsInCategory = indexedItems
-      .filter((item) => item.id >= 0 && item.normalizedTitle === ksaTitle)
-      .sort((left, right) => {
-        if (left.level !== right.level) {
-          return left.level - right.level
-        }
-
-        const leftIsNewItem = left.id <= 0
-        const rightIsNewItem = right.id <= 0
-        if (leftIsNewItem !== rightIsNewItem) {
-          return leftIsNewItem ? 1 : -1
-        }
-
-        if (left.id > 0 && right.id > 0 && left.id !== right.id) {
-          return left.id - right.id
-        }
-
-        return left.originalIndex - right.originalIndex
-      })
+      .filter((item): item is typeof item & { normalizedTitle: KsaTitle } => item.id >= 0 && item.normalizedTitle === ksaTitle)
+      .sort((left, right) => compareKsaItems(left, right))
 
     itemsInCategory.forEach((item, index) => {
       nextLevelByIndex.set(item.originalIndex, index + 1)
     })
   }
 
-  return {
-    indexedItems,
-    nextLevelByIndex,
-  }
+  return indexedItems.map(({ originalIndex, normalizedTitle, ...item }) => {
+    if (!isKsaTitle(normalizedTitle)) {
+      throw new Error(`Invalid KSA title: ${item.title}`)
+    }
+    const baseItem = { ...item, title: normalizedTitle } as unknown as Omit<T, "title"> & { title: KsaTitle }
+    if (item.id < 0) {
+      return baseItem
+    }
+    const nextLevel = nextLevelByIndex.get(originalIndex)
+    if (nextLevel === undefined) {
+      throw new Error(`KSA level normalization failed for index ${originalIndex}`)
+    }
+    return { ...baseItem, level: nextLevel }
+  })
 }
 
 function sortKsaItemsForDisplay<T extends KsaMutationItem>(items: readonly T[]): T[] {
   return items
-    .map((item, originalIndex) => ({
-      ...item,
-      originalIndex,
-      normalizedTitle: item.title.trim().toUpperCase(),
-    }))
-    .sort((left, right) => {
-      if (!isKsaTitle(left.normalizedTitle) || !isKsaTitle(right.normalizedTitle)) {
+    .map((item, originalIndex) => {
+      const normalizedTitle = item.title.trim().toUpperCase()
+      if (!isKsaTitle(normalizedTitle)) {
         throw new Error("Invalid KSA title encountered while sorting")
       }
-
-      if (left.normalizedTitle !== right.normalizedTitle) {
-        return KSA_TITLE_ORDER[left.normalizedTitle] - KSA_TITLE_ORDER[right.normalizedTitle]
-      }
-
-      if (left.level !== right.level) {
-        return left.level - right.level
-      }
-
-      const leftIsNewItem = left.id <= 0
-      const rightIsNewItem = right.id <= 0
-      if (leftIsNewItem !== rightIsNewItem) {
-        return leftIsNewItem ? 1 : -1
-      }
-
-      if (left.id > 0 && right.id > 0 && left.id !== right.id) {
-        return left.id - right.id
-      }
-
-      return left.originalIndex - right.originalIndex
+      return { ...item, originalIndex, normalizedTitle }
     })
-    .map((sortableItem): T => {
-      const { originalIndex, normalizedTitle, ...item } = sortableItem
+    .sort((left, right) => compareKsaItems(left, right, true))
+    .map(({ originalIndex, normalizedTitle, ...item }): T => {
       void originalIndex
       void normalizedTitle
-      // [MOD] TS 无法对带泛型的 Omit 收敛回 T，这里显式断言（运行时形状一致）
+      // [MOD] TS cannot narrow generic Omit back to T; runtime shape matches T.
       return item as unknown as T
     })
 }
 
 function normalizeKsaMutationItems(items: readonly KsaMutationItem[]): NormalizedKsaMutationItem[] {
-  const { indexedItems, nextLevelByIndex } = buildKsaNormalizationContext(items)
-
-  return indexedItems.map(({ originalIndex, normalizedTitle, ...item }) => {
-    if (!isKsaTitle(normalizedTitle)) {
-      throw new Error(`Invalid KSA title: ${item.title}`)
-    }
-
-    if (item.id < 0) {
-      return {
-        ...item,
-        title: normalizedTitle,
-      }
-    }
-
-    const nextLevel = nextLevelByIndex.get(originalIndex)
-    if (nextLevel === undefined) {
-      throw new Error(`KSA level normalization failed for index ${originalIndex}`)
-    }
-
-    return {
-      ...item,
-      title: normalizedTitle,
-      level: nextLevel,
-    }
-  })
+  return normalizeKsaWithLevels(items)
 }
 
 function normalizeKsaListItems(items: readonly RawKsaListItem[]): KsaItem[] {
-  const { indexedItems, nextLevelByIndex } = buildKsaNormalizationContext(items)
-
-  const normalizedItems = indexedItems.map(({ originalIndex, normalizedTitle, ...item }) => {
-    if (!isKsaTitle(normalizedTitle)) {
-      throw new Error(`Invalid KSA title: ${item.title}`)
-    }
-
-    if (item.id < 0) {
-      return {
-        ...item,
-        title: normalizedTitle,
-      }
-    }
-
-    const nextLevel = nextLevelByIndex.get(originalIndex)
-    if (nextLevel === undefined) {
-      throw new Error(`KSA level normalization failed for index ${originalIndex}`)
-    }
-
-    return {
-      ...item,
-      title: normalizedTitle,
-      level: nextLevel,
-    }
-  })
-
-  return sortKsaItemsForDisplay(normalizedItems)
+  return sortKsaItemsForDisplay(normalizeKsaWithLevels(items))
 }
 
 function matchesKsaSearch(item: Pick<KsaItem, "title" | "level" | "description">, searchValue: string): boolean {
@@ -244,6 +186,7 @@ interface KsaDialogProps {
   closeKsaDialog: () => void
   courseId?: string
   majorId?: string | number
+  lastClickedKsaIdsRef?: MutableRefObject<Map<string, Partial<Record<KsaTitle, number>>>>
 }
 
 export function KsaDialog({
@@ -264,8 +207,9 @@ export function KsaDialog({
   closeKsaDialog,
   courseId,
   majorId,
+  lastClickedKsaIdsRef: externalLastClickedKsaIdsRef,
 }: KsaDialogProps) {
-  const normalizedKsaListData = normalizeKsaListItems(ksaListData)
+  const normalizedKsaListData = useMemo(() => normalizeKsaListItems(ksaListData), [ksaListData])
   const [draftRows, setDraftRows] = useState<KsaDraftItem[]>([])
   const [focusedRowKey, setFocusedRowKey] = useState<string | null>(null)
   const [pendingFocusRowKey, setPendingFocusRowKey] = useState<string | null>(null)
@@ -286,7 +230,8 @@ export function KsaDialog({
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({})
   const tempRowCounterRef = useRef(0)
   const courseKey = JSON.stringify([majorId, courseId])
-  const lastClickedKsaIdsRef = useRef(new Map<string, Partial<Record<KsaTitle, number>>>())
+  const localLastClickedKsaIdsRef = useRef(new Map<string, Partial<Record<KsaTitle, number>>>())
+  const lastClickedKsaIdsRef = externalLastClickedKsaIdsRef ?? localLastClickedKsaIdsRef
   const listElementsRef = useRef<Partial<Record<KsaTitle, HTMLDivElement>>>({})
   const rowElementsRef = useRef(new Map<string, HTMLDivElement>())
   const initializedDraftRowsRef = useRef<KsaDraftItem[] | null>(null)
@@ -344,12 +289,12 @@ export function KsaDialog({
       return
     }
 
-    const nextDraftRows = createDraftRows(normalizeKsaListItems(ksaListData))
+    const nextDraftRows = createDraftRows(normalizedKsaListData)
     initializedDraftRowsRef.current = nextDraftRows
     setDraftRows(nextDraftRows)
     setFocusedRowKey(null)
     setPendingFocusRowKey(null)
-  }, [ksaDialogOpen, ksaListData, courseKey])
+  }, [ksaDialogOpen, normalizedKsaListData, courseKey])
 
   useEffect(() => {
     if (!ksaDialogOpen || !dialogContent || !pendingScrollRestoreRef.current ||

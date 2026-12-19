@@ -100,7 +100,7 @@ export function CourseSupervision({ courseId, collegeId, semesterId }: CourseSup
     const loadSupervisionTasks = async () => {
       const parsedCourseId = normalizeCourseId(courseId)
       if (!parsedCourseId) {
-        console.warn("[CourseSupervision] 无法解析课程ID，跳过督导任务加载")
+        console.warn("[CourseSupervision] Cannot parse courseId; skipping task load")
         setTasks([])
         return
       }
@@ -115,7 +115,7 @@ export function CourseSupervision({ courseId, collegeId, semesterId }: CourseSup
           setTasks([])
         }
       } catch (error) {
-        console.error("加载督导任务失败:", error)
+        console.error("[CourseSupervision] Failed to load supervision tasks:", error)
         setTasks([])
       } finally {
         setIsLoading(false)

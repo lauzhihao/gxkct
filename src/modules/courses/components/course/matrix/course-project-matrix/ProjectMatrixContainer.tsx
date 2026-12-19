@@ -6,6 +6,7 @@
 "use client"
 
 import { useRef } from "react"
+import dynamic from "next/dynamic"
 import { Grid3x3, Edit, Check, X, Settings } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { Spinner } from "@/shared/components/ui/spinner"
@@ -22,12 +23,21 @@ import { projectTeachGoalApi } from "@/modules/courses/api/projectTeachGoalApi"
 import { unmergeGoal } from "@/modules/courses/utils/goal-product-span"
 import type { ProjectMatrixData } from "@/modules/courses/hooks/use-project-matrix"
 import { ProjectMatrixTable } from "./ProjectMatrixTable"
-import { TaskObjectivesDialog } from "../../../dialogs/task-objectives-dialog"
-import { KsaDialog } from "../../../dialogs/ksa-dialog"
+
+const TaskObjectivesDialog = dynamic(
+  () => import("../../../dialogs/task-objectives-dialog").then((mod) => mod.TaskObjectivesDialog),
+  { ssr: false },
+)
+
+const KsaDialog = dynamic(
+  () => import("../../../dialogs/ksa-dialog").then((mod) => mod.KsaDialog),
+  { ssr: false },
+)
 
 export function ProjectMatrixContainer({ node, onUpdate, majorId, courseEditable = false }: CourseProjectMatrixProps) {
   const canManageProjectMatrix = courseEditable
   const dirtyGoalProjectsRef = useRef<Set<number>>(new Set())
+  const lastClickedKsaIdsRef = useRef(new Map<string, Partial<Record<"K" | "S" | "A", number>>>())
 
   // 使用项目矩阵数据管理hook
   const {
@@ -375,7 +385,7 @@ export function ProjectMatrixContainer({ node, onUpdate, majorId, courseEditable
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "项目矩阵保存失败"
-      console.error("[ProjectMatrixContainer] 保存项目矩阵失败:", error)
+      console.error("[ProjectMatrixContainer] Failed to save project matrix:", error)
       showError(message)
     } finally {
       setIsSavingProjectMatrix(false)
@@ -594,43 +604,48 @@ export function ProjectMatrixContainer({ node, onUpdate, majorId, courseEditable
         />
       )}
 
-      <TaskObjectivesDialog
-        taskObjectivesDialogOpen={taskObjectivesDialogOpen}
-        selectedProjectForTasks={selectedProjectForTasks}
-        projectGoalsForDialog={projectGoalsForDialog}
-        newTaskObjective={newTaskObjective}
-        editingTaskId={editingTaskId}
-        taskObjectiveSearch={taskObjectiveSearch}
-        projectMatrixData={projectMatrixData}
-        setTaskObjectivesDialogOpen={setTaskObjectivesDialogOpen}
-        setNewTaskObjective={setNewTaskObjective}
-        setEditingTaskId={setEditingTaskId}
-        setTaskObjectiveSearch={setTaskObjectiveSearch}
-        setProjectGoalsForDialog={setProjectGoalsForDialog}
-        setProjectMatrixData={setProjectMatrixData}
-        closeTaskObjectivesDialog={closeTaskObjectivesDialog}
-        onUpdate={onUpdate}
-      />
+      {taskObjectivesDialogOpen && (
+        <TaskObjectivesDialog
+          taskObjectivesDialogOpen={taskObjectivesDialogOpen}
+          selectedProjectForTasks={selectedProjectForTasks}
+          projectGoalsForDialog={projectGoalsForDialog}
+          newTaskObjective={newTaskObjective}
+          editingTaskId={editingTaskId}
+          taskObjectiveSearch={taskObjectiveSearch}
+          projectMatrixData={projectMatrixData}
+          setTaskObjectivesDialogOpen={setTaskObjectivesDialogOpen}
+          setNewTaskObjective={setNewTaskObjective}
+          setEditingTaskId={setEditingTaskId}
+          setTaskObjectiveSearch={setTaskObjectiveSearch}
+          setProjectGoalsForDialog={setProjectGoalsForDialog}
+          setProjectMatrixData={setProjectMatrixData}
+          closeTaskObjectivesDialog={closeTaskObjectivesDialog}
+          onUpdate={onUpdate}
+        />
+      )}
 
-      <KsaDialog
-        ksaDialogOpen={ksaDialogOpen}
-        selectedKsaCell={selectedKsaCell}
-        selectedKsaSupport={selectedKsaSupport}
-        ksaListData={ksaListData}
-        ksaSearchK={ksaSearchK}
-        ksaSearchS={ksaSearchS}
-        ksaSearchA={ksaSearchA}
-        setKsaDialogOpen={setKsaDialogOpen}
-        setKsaSearchK={setKsaSearchK}
-        setKsaSearchS={setKsaSearchS}
-        setKsaSearchA={setKsaSearchA}
-        setKsaListData={setKsaListData}
-        setKsaSupportLevel={setKsaSupportLevel}
-        saveKsaSelection={handleSaveKsaSelection}
-        closeKsaDialog={closeKsaDialog}
-        courseId={node.id}
-        majorId={majorId}
-      />
+      {ksaDialogOpen && selectedKsaCell && (
+        <KsaDialog
+          ksaDialogOpen={ksaDialogOpen}
+          selectedKsaCell={selectedKsaCell}
+          selectedKsaSupport={selectedKsaSupport}
+          ksaListData={ksaListData}
+          ksaSearchK={ksaSearchK}
+          ksaSearchS={ksaSearchS}
+          ksaSearchA={ksaSearchA}
+          setKsaDialogOpen={setKsaDialogOpen}
+          setKsaSearchK={setKsaSearchK}
+          setKsaSearchS={setKsaSearchS}
+          setKsaSearchA={setKsaSearchA}
+          setKsaListData={setKsaListData}
+          setKsaSupportLevel={setKsaSupportLevel}
+          saveKsaSelection={handleSaveKsaSelection}
+          closeKsaDialog={closeKsaDialog}
+          courseId={node.id}
+          majorId={majorId}
+          lastClickedKsaIdsRef={lastClickedKsaIdsRef}
+        />
+      )}
     </>
   )
 }
