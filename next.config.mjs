@@ -13,12 +13,13 @@ const nextConfig = {
     unoptimized: false,
   },
 
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts', 'date-fns'],
+  },
+
   modularizeImports: {
     lodash: {
       transform: 'lodash/{{member}}',
-    },
-    'date-fns': {
-      transform: 'date-fns/{{member}}',
     },
   },
 
@@ -26,16 +27,17 @@ const nextConfig = {
     ignoreBuildErrors: true,
   },
 
-  ...(process.env.NEXT_PUBLIC_ENVIRONMENT !== 'preview' && {
-    rewrites: async () => ({
-      beforeFiles: [
-        {
-          source: '/api/:path((?!chat/sse).*)', // ❗排除 SSE 的转发
-          destination: 'http://localhost:38080/api/:path*',
-        },
-      ],
+  ...(process.env.NEXT_PUBLIC_ENVIRONMENT !== 'preview' &&
+    process.env.NEXT_PUBLIC_ENVIRONMENT !== 'production' && {
+      rewrites: async () => ({
+        beforeFiles: [
+          {
+            source: '/api/:path((?!chat/sse).*)', // 排除 SSE 的转发
+            destination: 'http://127.0.0.1:38080/api/:path*',
+          },
+        ],
+      }),
     }),
-  }),
 }
 
 export default nextConfig

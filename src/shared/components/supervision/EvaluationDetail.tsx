@@ -42,6 +42,18 @@ interface ScoreItem {
 // 评价视图类型
 type EvaluationViewType = "self" | "dept" | "school"
 
+const EVALUATION_VIEW_CONFIG: Array<{
+  type: EvaluationViewType
+  cardLabel: string
+  chipLabel: string
+  totalKey: "selfTotalScore" | "deptTotalScore" | "schoolTotalScore"
+  itemKey: "selfEvaluation" | "deptEvaluation" | "schoolEvaluation"
+}> = [
+  { type: "self", cardLabel: "自评得分", chipLabel: "自评", totalKey: "selfTotalScore", itemKey: "selfEvaluation" },
+  { type: "dept", cardLabel: "专业评分", chipLabel: "专业", totalKey: "deptTotalScore", itemKey: "deptEvaluation" },
+  { type: "school", cardLabel: "院校评分", chipLabel: "院校", totalKey: "schoolTotalScore", itemKey: "schoolEvaluation" },
+]
+
 export function EvaluationDetail({ taskId, courseId, targetType, targetId, semesterId, onBack, breadcrumb, onSaveSuccess }: EvaluationDetailProps) {
   // 课程层级与非课程层级共用同一套评分 UI，仅接口与主体ID不同
   const isCourseLevel = !targetType || targetType === "course"
@@ -512,48 +524,26 @@ export function EvaluationDetail({ taskId, courseId, targetType, targetId, semes
             {/* 评分卡片 */}
             <div className="border-t border-dashed border-border pt-6">
               <div className="grid grid-cols-3 gap-6">
-                <button
-                  type="button"
-                  onClick={() => handleViewTypeChange("self")}
-                  className={`rounded-lg p-6 flex flex-col items-center justify-center transition-all cursor-pointer ${
-                    activeViewType === "self"
-                      ? "bg-primary/10 border-2 border-primary"
-                      : "bg-muted/30 border border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="text-sm font-semibold text-muted-foreground mb-3">自评得分</div>
-                  <div className={`text-4xl font-bold text-center ${activeViewType === "self" ? "text-primary" : "text-muted-foreground"}`}>
-                    {activeViewType === "self" ? totalScore : (evaluationDetail?.selfTotalScore ?? "-")}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewTypeChange("dept")}
-                  className={`rounded-lg p-6 flex flex-col items-center justify-center transition-all cursor-pointer ${
-                    activeViewType === "dept"
-                      ? "bg-primary/10 border-2 border-primary"
-                      : "bg-muted/30 border border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="text-sm font-semibold text-muted-foreground mb-3">专业评分</div>
-                  <div className={`text-4xl font-bold text-center ${activeViewType === "dept" ? "text-primary" : "text-muted-foreground"}`}>
-                    {activeViewType === "dept" ? totalScore : (evaluationDetail?.deptTotalScore ?? "-")}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleViewTypeChange("school")}
-                  className={`rounded-lg p-6 flex flex-col items-center justify-center transition-all cursor-pointer ${
-                    activeViewType === "school"
-                      ? "bg-primary/10 border-2 border-primary"
-                      : "bg-muted/30 border border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="text-sm font-semibold text-muted-foreground mb-3">院校评分</div>
-                  <div className={`text-4xl font-bold text-center ${activeViewType === "school" ? "text-primary" : "text-muted-foreground"}`}>
-                    {activeViewType === "school" ? totalScore : (evaluationDetail?.schoolTotalScore ?? "-")}
-                  </div>
-                </button>
+                {EVALUATION_VIEW_CONFIG.map(({ type, cardLabel, totalKey }) => {
+                  const isActive = activeViewType === type
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => handleViewTypeChange(type)}
+                      className={`rounded-lg p-6 flex flex-col items-center justify-center transition-all cursor-pointer ${
+                        isActive
+                          ? "bg-primary/10 border-2 border-primary"
+                          : "bg-muted/30 border border-border hover:border-primary/50"
+                      }`}
+                    >
+                      <div className="text-sm font-semibold text-muted-foreground mb-3">{cardLabel}</div>
+                      <div className={`text-4xl font-bold text-center ${isActive ? "text-primary" : "text-muted-foreground"}`}>
+                        {isActive ? totalScore : (evaluationDetail?.[totalKey] ?? "-")}
+                      </div>
+                    </button>
+                  )
+                })}
               </div>
             </div>
           </div>
@@ -614,108 +604,46 @@ export function EvaluationDetail({ taskId, courseId, targetType, targetId, semes
                         {/* 三种评分卡片 */}
                         <TooltipProvider>
                           <div className="flex gap-2">
-                            <Tooltip open={activeViewType === "self" ? false : undefined}>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={() => handleViewTypeChange("self")}
-                                  className={`rounded-lg px-3 py-2 flex flex-col items-center justify-center transition-all cursor-pointer min-w-[72px] ${
-                                    activeViewType === "self"
-                                      ? "bg-primary/10 border-2 border-primary"
-                                      : "bg-muted/30 border border-border hover:border-primary/50 hover:bg-muted/50"
-                                  }`}
-                                >
-                                  <div className={`text-lg font-bold ${activeViewType === "self" ? "text-primary" : "text-muted-foreground"}`}>
-                                    {activeViewType === "self" ? (calculateItemScore(itemId, criterion.fullScore) || "-") : (item.selfEvaluation?.score ?? "-")}
-                                  </div>
-                                  <div className="text-xs text-muted-foreground">自评</div>
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom" className="max-w-[280px]">
-                                <div className="space-y-1 text-sm">
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">得分:</span>
-                                    <span className="font-medium">{item.selfEvaluation?.score ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评级:</span>
-                                    <span className="font-medium">{item.selfEvaluation?.level ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评语:</span>
-                                    <span className="line-clamp-3">{item.selfEvaluation?.comment || "-"}</span>
-                                  </div>
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                            <Tooltip open={activeViewType === "dept" ? false : undefined}>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={() => handleViewTypeChange("dept")}
-                                  className={`rounded-lg px-3 py-2 flex flex-col items-center justify-center transition-all cursor-pointer min-w-[72px] ${
-                                    activeViewType === "dept"
-                                      ? "bg-primary/10 border-2 border-primary"
-                                      : "bg-muted/30 border border-border hover:border-primary/50 hover:bg-muted/50"
-                                  }`}
-                                >
-                                  <div className={`text-lg font-bold ${activeViewType === "dept" ? "text-primary" : "text-muted-foreground"}`}>
-                                    {activeViewType === "dept" ? (calculateItemScore(itemId, criterion.fullScore) || "-") : (item.deptEvaluation?.score ?? "-")}
-                                  </div>
-                                  <div className="text-xs text-muted-foreground">专业</div>
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom" className="max-w-[280px]">
-                                <div className="space-y-1 text-sm">
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">得分:</span>
-                                    <span className="font-medium">{item.deptEvaluation?.score ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评级:</span>
-                                    <span className="font-medium">{item.deptEvaluation?.level ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评语:</span>
-                                    <span className="line-clamp-3">{item.deptEvaluation?.comment || "-"}</span>
-                                  </div>
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                            <Tooltip open={activeViewType === "school" ? false : undefined}>
-                              <TooltipTrigger asChild>
-                                <button
-                                  type="button"
-                                  onClick={() => handleViewTypeChange("school")}
-                                  className={`rounded-lg px-3 py-2 flex flex-col items-center justify-center transition-all cursor-pointer min-w-[72px] ${
-                                    activeViewType === "school"
-                                      ? "bg-primary/10 border-2 border-primary"
-                                      : "bg-muted/30 border border-border hover:border-primary/50 hover:bg-muted/50"
-                                  }`}
-                                >
-                                  <div className={`text-lg font-bold ${activeViewType === "school" ? "text-primary" : "text-muted-foreground"}`}>
-                                    {activeViewType === "school" ? (calculateItemScore(itemId, criterion.fullScore) || "-") : (item.schoolEvaluation?.score ?? "-")}
-                                  </div>
-                                  <div className="text-xs text-muted-foreground">院校</div>
-                                </button>
-                              </TooltipTrigger>
-                              <TooltipContent side="bottom" className="max-w-[280px]">
-                                <div className="space-y-1 text-sm">
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">得分:</span>
-                                    <span className="font-medium">{item.schoolEvaluation?.score ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评级:</span>
-                                    <span className="font-medium">{item.schoolEvaluation?.level ?? "-"}</span>
-                                  </div>
-                                  <div className="flex gap-2">
-                                    <span className="text-muted-foreground">评语:</span>
-                                    <span className="line-clamp-3">{item.schoolEvaluation?.comment || "-"}</span>
-                                  </div>
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
+                            {EVALUATION_VIEW_CONFIG.map(({ type, chipLabel, itemKey }) => {
+                              const isActive = activeViewType === type
+                              const evalEntry = item[itemKey]
+                              return (
+                                <Tooltip key={type} open={isActive ? false : undefined}>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleViewTypeChange(type)}
+                                      className={`rounded-lg px-3 py-2 flex flex-col items-center justify-center transition-all cursor-pointer min-w-[72px] ${
+                                        isActive
+                                          ? "bg-primary/10 border-2 border-primary"
+                                          : "bg-muted/30 border border-border hover:border-primary/50 hover:bg-muted/50"
+                                      }`}
+                                    >
+                                      <div className={`text-lg font-bold ${isActive ? "text-primary" : "text-muted-foreground"}`}>
+                                        {isActive ? (calculateItemScore(itemId, criterion.fullScore) || "-") : (evalEntry?.score ?? "-")}
+                                      </div>
+                                      <div className="text-xs text-muted-foreground">{chipLabel}</div>
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="bottom" className="max-w-[280px]">
+                                    <div className="space-y-1 text-sm">
+                                      <div className="flex gap-2">
+                                        <span className="text-muted-foreground">得分:</span>
+                                        <span className="font-medium">{evalEntry?.score ?? "-"}</span>
+                                      </div>
+                                      <div className="flex gap-2">
+                                        <span className="text-muted-foreground">评级:</span>
+                                        <span className="font-medium">{evalEntry?.level ?? "-"}</span>
+                                      </div>
+                                      <div className="flex gap-2">
+                                        <span className="text-muted-foreground">评语:</span>
+                                        <span className="line-clamp-3">{evalEntry?.comment || "-"}</span>
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              )
+                            })}
                           </div>
                         </TooltipProvider>
                       </div>

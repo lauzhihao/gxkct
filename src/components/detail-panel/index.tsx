@@ -1,11 +1,41 @@
 "use client"
 
+import dynamic from "next/dynamic"
+import type { ComponentProps } from "react"
 import type { DetailPanelProps } from "./types"
-import { UniversityDetail } from "@/modules/universities"
-import { DepartmentDetail } from "@/modules/departments"
-import { MajorDetail } from "@/modules/majors"
-import { CourseDetail } from "@/modules/courses"
-import { FileText } from "lucide-react"
+import type { MajorDetail as MajorDetailComponent } from "@/modules/majors"
+import { FileText, Loader2 } from "lucide-react"
+
+function DetailPanelLoading() {
+  return (
+    <div className="rounded-md border border-border bg-card p-6 flex items-center justify-center min-h-[500px]">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-4 w-4 animate-spin" />
+        <span>加载中...</span>
+      </div>
+    </div>
+  )
+}
+
+const UniversityDetail = dynamic(
+  () => import("@/modules/universities").then((mod) => mod.UniversityDetail),
+  { loading: () => <DetailPanelLoading /> },
+)
+
+const DepartmentDetail = dynamic(
+  () => import("@/modules/departments").then((mod) => mod.DepartmentDetail),
+  { loading: () => <DetailPanelLoading /> },
+)
+
+const MajorDetail = dynamic(
+  () => import("@/modules/majors").then((mod) => mod.MajorDetail),
+  { loading: () => <DetailPanelLoading /> },
+)
+
+const CourseDetail = dynamic(
+  () => import("@/modules/courses").then((mod) => mod.CourseDetail),
+  { loading: () => <DetailPanelLoading /> },
+)
 
 export function DetailPanel(props: DetailPanelProps) {
   const { node } = props
@@ -42,7 +72,7 @@ export function DetailPanel(props: DetailPanelProps) {
     case "major":
       return (
         <MajorDetail
-          {...(props as Parameters<typeof MajorDetail>[0])}
+          {...(props as ComponentProps<typeof MajorDetailComponent>)}
           currentUser={currentUserValue}
           onUpdate={handleUpdate}
           onDeleteCourse={handleDeleteCourse}

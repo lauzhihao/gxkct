@@ -18,14 +18,12 @@ export class CourseGoalsApi {
     if (typeof value === "number" && Number.isFinite(value)) {
       return value
     }
-
     if (typeof value === "string") {
       const parsed = Number.parseInt(value, 10)
       if (Number.isFinite(parsed)) {
         return parsed
       }
     }
-
     return null
   }
 
@@ -36,9 +34,7 @@ export class CourseGoalsApi {
     description: string
   }> {
     const numericCourseId = this.toNumber(courseId)
-    if (numericCourseId === null) {
-      return []
-    }
+    if (numericCourseId === null) return []
 
     const payload: Array<{
       id: number
@@ -49,15 +45,11 @@ export class CourseGoalsApi {
 
     goals.forEach((goal) => {
       const parentId = this.toNumber(goal.id)
-      if (parentId === null || !Array.isArray(goal.children)) {
-        return
-      }
+      if (parentId === null || !Array.isArray(goal.children)) return
 
       goal.children.forEach((child) => {
         const description = String(child?.description ?? "").trim()
-        if (!description) {
-          return
-        }
+        if (!description) return
 
         payload.push({
           id: this.toNumber(child?.id) ?? 0,
@@ -71,153 +63,75 @@ export class CourseGoalsApi {
     return payload
   }
 
-  /**
-   * 获取课程目标数据
-   * @param courseId 课程ID
-   * @param majorId 专业ID
-   */
-  async getCourseGoals(courseId: string, majorId: string): Promise<ApiResponse<CourseGoal[] | null>> {
+  private async runListGet(
+    tag: string,
+    endpoint: string,
+    fallbackError: string,
+  ): Promise<ApiResponse<CourseGoal[] | null>> {
     try {
-      console.log(`[CourseGoalsApi] 获取课程目标，courseId: ${courseId}, majorId: ${majorId}`)
-
-      const response = await this.storage.getFromApi<CourseGoal[]>(
-        `/api/course/getcoursegoal?courseId=${courseId}&majorId=${majorId}`
-      )
-
+      const response = await this.storage.getFromApi<CourseGoal[]>(endpoint)
       if (response.error || !response.data) {
-        console.error("[CourseGoalsApi] 获取课程目标API失败:", response.error)
+        console.error(`[CourseGoalsApi] ${tag} failed:`, response.error)
         return {
           data: null,
-          error: response.error || "获取课程目标失败",
+          error: response.error || fallbackError,
           status: response.status,
         }
       }
-
-      console.log("[CourseGoalsApi] 课程目标数据加载成功", response.data.length)
-
-      return {
-        data: response.data,
-        error: null,
-        status: 200,
-      }
+      return { data: response.data, error: null, status: 200 }
     } catch (error) {
-      console.error("[CourseGoalsApi] 获取课程目标失败:", error)
-      return {
-        data: null,
-        error: String(error),
-        status: 500,
-      }
+      console.error(`[CourseGoalsApi] ${tag} exception:`, error)
+      return { data: null, error: String(error), status: 500 }
     }
+  }
+
+  async getCourseGoals(courseId: string, majorId: string): Promise<ApiResponse<CourseGoal[] | null>> {
+    return this.runListGet(
+      "getCourseGoals",
+      `/api/course/getcoursegoal?courseId=${courseId}&majorId=${majorId}`,
+      "获取课程目标失败",
+    )
   }
 
   async getCourseMatrixHeaderGoals(courseId: string): Promise<ApiResponse<CourseGoal[] | null>> {
-    try {
-      console.log(`[CourseGoalsApi] 获取课程矩阵表头目标，courseId: ${courseId}`)
-
-      const response = await this.storage.getFromApi<CourseGoal[]>(`/api/v5/matrix/course-goals/${courseId}`)
-
-      if (response.error || !response.data) {
-        console.error("[CourseGoalsApi] 获取课程矩阵表头目标API失败:", response.error)
-        return {
-          data: null,
-          error: response.error || "获取课程矩阵表头目标失败",
-          status: response.status,
-        }
-      }
-
-      console.log("[CourseGoalsApi] 课程矩阵表头目标数据加载成功", response.data.length)
-
-      return {
-        data: response.data,
-        error: null,
-        status: 200,
-      }
-    } catch (error) {
-      console.error("[CourseGoalsApi] 获取课程矩阵表头目标失败:", error)
-      return {
-        data: null,
-        error: String(error),
-        status: 500,
-      }
-    }
+    return this.runListGet(
+      "getCourseMatrixHeaderGoals",
+      `/api/v5/matrix/course-goals/${courseId}`,
+      "获取课程矩阵表头目标失败",
+    )
   }
 
-  /**
-   * 更新课程目标数据
-   * @param courseId 课程ID
-   * @param majorId 专业ID
-   * @param goals 课程目标数据
-   */
-  async updateCourseGoals(courseId: string, majorId: string, goals: CourseGoal[]): Promise<ApiResponse<CourseGoal[] | null>> {
+  async updateCourseGoals(courseId: string, _majorId: string, goals: CourseGoal[]): Promise<ApiResponse<CourseGoal[] | null>> {
+    void _majorId
     try {
-      console.log(`[CourseGoalsApi] 更新课程目标，courseId: ${courseId}, majorId: ${majorId}`)
-
       const payload = this.buildUpdatePayload(courseId, goals)
       if (payload.length === 0) {
-        return {
-          data: goals,
-          error: null,
-          status: 200,
-        }
+        return { data: goals, error: null, status: 200 }
       }
 
       const response = await this.storage.postToApi<CourseGoal[]>("/api/course/updateCourseGoals", payload)
       if (response.error) {
-        console.error("[CourseGoalsApi] 更新课程目标API失败:", response.error)
-        return {
-          data: null,
-          error: response.error,
-          status: response.status,
-        }
+        console.error("[CourseGoalsApi] updateCourseGoals failed:", response.error)
+        return { data: null, error: response.error, status: response.status }
       }
-
-      console.log("[CourseGoalsApi] 课程目标API更新成功", payload.length)
-
-      return {
-        data: response.data ?? goals,
-        error: null,
-        status: 200,
-      }
+      return { data: response.data ?? goals, error: null, status: 200 }
     } catch (error) {
-      console.error("[CourseGoalsApi] 更新课程目标失败:", error)
-      return {
-        data: null,
-        error: String(error),
-        status: 500,
-      }
+      console.error("[CourseGoalsApi] updateCourseGoals exception:", error)
+      return { data: null, error: String(error), status: 500 }
     }
   }
 
-  /**
-   * 删除单条教学目标
-   * @param courseGoalId 教学目标ID
-   */
   async deleteCourseGoal(courseGoalId: string): Promise<ApiResponse<boolean | null>> {
     try {
-      console.log(`[CourseGoalsApi] 删除教学目标，courseGoalId: ${courseGoalId}`)
-
       const response = await this.storage.getFromApi<boolean>(`/api/course/deletecoursegoal?courseGoalId=${courseGoalId}`)
       if (response.error) {
-        console.error("[CourseGoalsApi] 删除教学目标API失败:", response.error)
-        return {
-          data: null,
-          error: response.error,
-          status: response.status,
-        }
+        console.error("[CourseGoalsApi] deleteCourseGoal failed:", response.error)
+        return { data: null, error: response.error, status: response.status }
       }
-
-      return {
-        data: response.data ?? true,
-        error: null,
-        status: 200,
-      }
+      return { data: response.data ?? true, error: null, status: 200 }
     } catch (error) {
-      console.error("[CourseGoalsApi] 删除教学目标失败:", error)
-      return {
-        data: null,
-        error: String(error),
-        status: 500,
-      }
+      console.error("[CourseGoalsApi] deleteCourseGoal exception:", error)
+      return { data: null, error: String(error), status: 500 }
     }
   }
 }

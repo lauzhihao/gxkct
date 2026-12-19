@@ -1,8 +1,7 @@
 import type { ApiResponse, BackendResponse } from "./types"
 import { handleBackendResponse } from "./response-handler"
 import { buildApiUrl, getApiConfig } from "./config"
-import { getStoredAuthToken } from "./auth-config"
-import { clearAllAuthData } from "./auth-config"
+import { clearAllAuthData, getStoredAuthToken } from "./auth-config"
 
 export interface BinaryDownload {
   blob: Blob
@@ -10,6 +9,8 @@ export interface BinaryDownload {
 }
 
 const BINARY_DOWNLOAD_TIMEOUT_MS = 600_000
+
+type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
 export class HttpAdapter {
   private forceLogoutOnUnauthorized(): void {
@@ -26,7 +27,7 @@ export class HttpAdapter {
     try {
       rawBody = (await response.json()) as Partial<BackendResponse<T>>
     } catch {
-      // ignore JSON parse failure and use fallback error below
+      // ignore JSON parse failure and use HTTP status message below
     }
 
     if (response.status === 401) {
@@ -51,81 +52,78 @@ export class HttpAdapter {
 
   private getHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache, no-store, must-revalidate',
-      'Pragma': 'no-cache',
-      'Expires': '0',
+      "Content-Type": "application/json",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
+      Pragma: "no-cache",
+      Expires: "0",
     }
 
     const authToken = getStoredAuthToken()
     if (authToken) {
-      headers['authToken'] = authToken
+      headers.authToken = authToken
     }
 
     return headers
   }
 
-  async get<T>(endpoint: string): Promise<ApiResponse<T | null>> {
+  private async request<T>(
+    method: HttpMethod,
+    endpoint: string,
+    data?: unknown,
+  ): Promise<ApiResponse<T | null>> {
     try {
       const url = buildApiUrl(endpoint)
       const config = getApiConfig()
 
-      console.log(`[HttpAdapter] GET ${url}`)
+      if (data === undefined) {
+        console.log(`[HttpAdapter] ${method} ${url}`)
+      } else {
+        console.log(`[HttpAdapter] ${method} ${url}`, data)
+      }
 
       const response = await fetch(url, {
-        method: 'GET',
+        method,
         headers: this.getHeaders(),
-        cache: 'no-store',
+        body: data ? JSON.stringify(data) : undefined,
+        cache: "no-store",
         signal: AbortSignal.timeout(config.timeout),
       })
 
       if (!response.ok) {
-        console.error(`[HttpAdapter] HTTP错误: ${response.status}`)
+        console.error(`[HttpAdapter] HTTP error: ${response.status}`)
         return this.handleHttpError<T>(response)
       }
 
       const backendResponse: BackendResponse<T> = await response.json()
       return handleBackendResponse(backendResponse)
     } catch (error) {
-      console.error(`[HttpAdapter] 请求失败:`, error)
+      console.error("[HttpAdapter] request failed:", error)
       return {
         data: null,
-        error: error instanceof Error ? error.message : '请求失败',
+        error: error instanceof Error ? error.message : "请求失败",
         status: 500,
       }
     }
   }
 
+  async get<T>(endpoint: string): Promise<ApiResponse<T | null>> {
+    return this.request<T>("GET", endpoint)
+  }
+
   async post<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T | null>> {
-    try {
-      const url = buildApiUrl(endpoint)
-      const config = getApiConfig()
+    return this.request<T>("POST", endpoint, data)
+  }
 
-      console.log(`[HttpAdapter] POST ${url}`, data)
+  async patch<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T | null>> {
+    return this.request<T>("PATCH", endpoint, data)
+  }
 
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: this.getHeaders(),
-        body: data ? JSON.stringify(data) : undefined,
-        cache: 'no-store',
-        signal: AbortSignal.timeout(config.timeout),
-      })
+  async put<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T | null>> {
+    return this.request<T>("PUT", endpoint, data)
+  }
 
-      if (!response.ok) {
-        console.error(`[HttpAdapter] HTTP错误: ${response.status}`)
-        return this.handleHttpError<T>(response)
-      }
-
-      const backendResponse: BackendResponse<T> = await response.json()
-      return handleBackendResponse(backendResponse)
-    } catch (error) {
-      console.error(`[HttpAdapter] 请求失败:`, error)
-      return {
-        data: null,
-        error: error instanceof Error ? error.message : '请求失败',
-        status: 500,
-      }
-    }
+  async delete<T>(endpoint: string): Promise<ApiResponse<T | null>> {
+    return this.request<T>("DELETE", endpoint)
   }
 
   async postBinary(endpoint: string, data: unknown): Promise<ApiResponse<BinaryDownload | null>> {
@@ -135,10 +133,10 @@ export class HttpAdapter {
       console.log(`[HttpAdapter] POST binary ${url}`)
 
       const response = await fetch(url, {
-        method: 'POST',
+        method: "POST",
         headers: this.getHeaders(),
         body: JSON.stringify(data),
-        cache: 'no-store',
+        cache: "no-store",
         signal: AbortSignal.timeout(BINARY_DOWNLOAD_TIMEOUT_MS),
       })
 
@@ -147,27 +145,27 @@ export class HttpAdapter {
         return this.handleHttpError<BinaryDownload>(response)
       }
 
-      const contentType = response.headers.get('Content-Type')
-      if (contentType === null || contentType.split(';')[0].trim().toLowerCase() !== 'application/zip') {
-        throw new Error('批量下载响应类型无效')
+      const contentType = response.headers.get("Content-Type")
+      if (contentType === null || contentType.split(";")[0].trim().toLowerCase() !== "application/zip") {
+        throw new Error("批量下载响应类型无效")
       }
 
-      const disposition = response.headers.get('Content-Disposition')
+      const disposition = response.headers.get("Content-Disposition")
       if (disposition === null) {
-        throw new Error('批量下载响应缺少文件名')
+        throw new Error("批量下载响应缺少文件名")
       }
       const fileNameMatch = /^attachment;\s*filename="([A-Za-z0-9._-]+)"$/i.exec(disposition)
       if (fileNameMatch === null) {
-        throw new Error('批量下载响应文件名无效')
+        throw new Error("批量下载响应文件名无效")
       }
       const fileName = fileNameMatch[1]
-      if (!fileName.toLowerCase().endsWith('.zip')) {
-        throw new Error('批量下载响应文件扩展名无效')
+      if (!fileName.toLowerCase().endsWith(".zip")) {
+        throw new Error("批量下载响应文件扩展名无效")
       }
 
       const blob = await response.blob()
       if (blob.size <= 0) {
-        throw new Error('批量下载响应为空')
+        throw new Error("批量下载响应为空")
       }
 
       return {
@@ -176,105 +174,10 @@ export class HttpAdapter {
         status: response.status,
       }
     } catch (error) {
-      console.error('[HttpAdapter] Binary request failed:', error)
+      console.error("[HttpAdapter] Binary request failed:", error)
       return {
         data: null,
-        error: error instanceof Error ? error.message : '批量下载失败',
-        status: 500,
-      }
-    }
-  }
-
-  async patch<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T | null>> {
-    try {
-      const url = buildApiUrl(endpoint)
-      const config = getApiConfig()
-
-      console.log(`[HttpAdapter] PATCH ${url}`, data)
-
-      const response = await fetch(url, {
-        method: 'PATCH',
-        headers: this.getHeaders(),
-        body: data ? JSON.stringify(data) : undefined,
-        cache: 'no-store',
-        signal: AbortSignal.timeout(config.timeout),
-      })
-
-      if (!response.ok) {
-        console.error(`[HttpAdapter] HTTP错误: ${response.status}`)
-        return this.handleHttpError<T>(response)
-      }
-
-      const backendResponse: BackendResponse<T> = await response.json()
-      return handleBackendResponse(backendResponse)
-    } catch (error) {
-      console.error(`[HttpAdapter] 请求失败:`, error)
-      return {
-        data: null,
-        error: error instanceof Error ? error.message : '请求失败',
-        status: 500,
-      }
-    }
-  }
-
-  async put<T>(endpoint: string, data?: unknown): Promise<ApiResponse<T | null>> {
-    try {
-      const url = buildApiUrl(endpoint)
-      const config = getApiConfig()
-
-      console.log(`[HttpAdapter] PUT ${url}`, data)
-
-      const response = await fetch(url, {
-        method: 'PUT',
-        headers: this.getHeaders(),
-        body: data ? JSON.stringify(data) : undefined,
-        cache: 'no-store',
-        signal: AbortSignal.timeout(config.timeout),
-      })
-
-      if (!response.ok) {
-        console.error(`[HttpAdapter] HTTP错误: ${response.status}`)
-        return this.handleHttpError<T>(response)
-      }
-
-      const backendResponse: BackendResponse<T> = await response.json()
-      return handleBackendResponse(backendResponse)
-    } catch (error) {
-      console.error(`[HttpAdapter] 请求失败:`, error)
-      return {
-        data: null,
-        error: error instanceof Error ? error.message : '请求失败',
-        status: 500,
-      }
-    }
-  }
-
-  async delete<T>(endpoint: string): Promise<ApiResponse<T | null>> {
-    try {
-      const url = buildApiUrl(endpoint)
-      const config = getApiConfig()
-
-      console.log(`[HttpAdapter] DELETE ${url}`)
-
-      const response = await fetch(url, {
-        method: 'DELETE',
-        headers: this.getHeaders(),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(config.timeout),
-      })
-
-      if (!response.ok) {
-        console.error(`[HttpAdapter] HTTP错误: ${response.status}`)
-        return this.handleHttpError<T>(response)
-      }
-
-      const backendResponse: BackendResponse<T> = await response.json()
-      return handleBackendResponse(backendResponse)
-    } catch (error) {
-      console.error(`[HttpAdapter] 请求失败:`, error)
-      return {
-        data: null,
-        error: error instanceof Error ? error.message : '请求失败',
+        error: error instanceof Error ? error.message : "批量下载失败",
         status: 500,
       }
     }

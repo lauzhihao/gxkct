@@ -515,83 +515,31 @@ export class TreeApi {
     return { data: results, error: null, status: 200 }
   }
 
-  /**
-   * 获取专业下的课程列表（按需加载）- 用于左侧树导航
-   * 调用 /api/major/v2.0/courseunitlist 接口获取课程列表
-   * @param majorId 专业ID
-   * @returns 课程节点数组
-   */
-  async getMajorCourses(majorId: string, semesterId?: number | null): Promise<ApiResponse<TreeNode[] | null>> {
-    const resolvedMajorId = extractNumericIdFromNodeId(majorId)
-    const numericMajorId = Number.parseInt(resolvedMajorId, 10)
-
-    if (!Number.isFinite(numericMajorId)) {
-      const errorMessage = `无效的专业ID: ${majorId}`
-      console.warn(`[TreeApi] ${errorMessage}`)
-      return { data: null, error: errorMessage, status: 400 }
-    }
-
-    console.log(`[TreeApi] getMajorCourses(${numericMajorId}) 开始加载课程列表`)
-
-    try {
-      const queryParams = new URLSearchParams()
-      queryParams.set("lang", "80101")
-      appendSemesterId(queryParams, semesterId)
-
-      const response = await this.storage.getFromApi<TreeListNodeItem[]>(
-        `/api/v5/tree/majors/${numericMajorId}/courses?${queryParams.toString()}`
-      )
-
-      if (response.error || !response.data) {
-        console.warn(`[TreeApi] 获取专业 ${numericMajorId} 的课程列表失败:`, response.error)
-        return { data: null, error: response.error, status: response.status }
-      }
-
-      if (!Array.isArray(response.data)) {
-        const errorMessage = "课程列表响应不是数组"
-        console.warn(`[TreeApi] ${errorMessage}:`, response.data)
-        return { data: null, error: errorMessage, status: 500 }
-      }
-
-      const enhancedCourses = response.data.map((item) => mapListItemToTreeNode(item, "course", `major_${numericMajorId}`))
-
-      console.log(`[TreeApi] getMajorCourses(${numericMajorId}) 加载成功，共 ${enhancedCourses.length} 门课程`)
-      return { data: enhancedCourses, error: null, status: 200 }
-    } catch (error) {
-      console.error(`[TreeApi] 获取课程列表异常:`, error)
-      return { data: null, error: String(error), status: 500 }
-    }
-  }
-
-  async getDepartmentMajors(departmentId: string, semesterId?: number | null): Promise<ApiResponse<TreeNode[] | null>> {
-    const resolvedDepartmentId = extractNumericIdFromNodeId(departmentId)
-    const numericDepartmentId = Number.parseInt(resolvedDepartmentId, 10)
-
-    if (!Number.isFinite(numericDepartmentId)) {
-      const errorMessage = `无效的院系ID: ${departmentId}`
-      console.warn(`[TreeApi] ${errorMessage}`)
-      return { data: null, error: errorMessage, status: 400 }
+  private async loadChildNodes(
+    nodeType: "course" | "major",
+    rawParentId: string,
+    parentPrefix: "major" | "department",
+    endpoint: string,
+    invalidIdMessage: string,
+    nonArrayMessage: string,
+  ): Promise<ApiResponse<TreeNode[] | null>> {
+    const resolvedId = extractNumericIdFromNodeId(rawParentId)
+    const numericId = Number.parseInt(resolvedId, 10)
+    if (!Number.isFinite(numericId)) {
+      console.warn(`[TreeApi] ${invalidIdMessage}`)
+      return { data: null, error: invalidIdMessage, status: 400 }
     }
 
     try {
-      const queryParams = new URLSearchParams()
-      queryParams.set("lang", "80101")
-      appendSemesterId(queryParams, semesterId)
-
-      const response = await this.storage.getFromApi<TreeListNodeItem[]>(
-        `/api/v5/tree/departments/${numericDepartmentId}/majors?${queryParams.toString()}`
-      )
-
+      const response = await this.storage.getFromApi<TreeListNodeItem[]>(endpoint)
       if (response.error || !response.data) {
         return { data: null, error: response.error, status: response.status }
       }
-
       if (!Array.isArray(response.data)) {
-        return { data: null, error: "专业列表响应不是数组", status: 500 }
+        return { data: null, error: nonArrayMessage, status: 500 }
       }
-
       return {
-        data: response.data.map((item) => mapListItemToTreeNode(item, "major", `department_${numericDepartmentId}`)),
+        data: response.data.map((item) => mapListItemToTreeNode(item, nodeType, `${parentPrefix}_${numericId}`)),
         error: null,
         status: response.status,
       }
@@ -600,163 +548,130 @@ export class TreeApi {
     }
   }
 
-  /**
-   * 获取学校的成员列表
-   * 通过 /api/v5/manage/users 获取真实成员数据
-   * @param universityId 学校ID（可带有前缀的字符串）
-   * @returns 成员数组
-   */
+  async getMajorCourses(majorId: string, semesterId?: number | null): Promise<ApiResponse<TreeNode[] | null>> {
+    const resolvedMajorId = extractNumericIdFromNodeId(majorId)
+    const numericMajorId = Number.parseInt(resolvedMajorId, 10)
+    if (!Number.isFinite(numericMajorId)) {
+      const errorMessage = `无效的专业ID: ${majorId}`
+      console.warn(`[TreeApi] ${errorMessage}`)
+      return { data: null, error: errorMessage, status: 400 }
+    }
+    const queryParams = new URLSearchParams()
+    queryParams.set("lang", "80101")
+    appendSemesterId(queryParams, semesterId)
+    return this.loadChildNodes(
+      "course",
+      majorId,
+      "major",
+      `/api/v5/tree/majors/${numericMajorId}/courses?${queryParams.toString()}`,
+      `无效的专业ID: ${majorId}`,
+      "课程列表响应不是数组",
+    )
+  }
+
+  async getDepartmentMajors(departmentId: string, semesterId?: number | null): Promise<ApiResponse<TreeNode[] | null>> {
+    const resolvedDepartmentId = extractNumericIdFromNodeId(departmentId)
+    const numericDepartmentId = Number.parseInt(resolvedDepartmentId, 10)
+    if (!Number.isFinite(numericDepartmentId)) {
+      const errorMessage = `无效的院系ID: ${departmentId}`
+      console.warn(`[TreeApi] ${errorMessage}`)
+      return { data: null, error: errorMessage, status: 400 }
+    }
+    const queryParams = new URLSearchParams()
+    queryParams.set("lang", "80101")
+    appendSemesterId(queryParams, semesterId)
+    return this.loadChildNodes(
+      "major",
+      departmentId,
+      "department",
+      `/api/v5/tree/departments/${numericDepartmentId}/majors?${queryParams.toString()}`,
+      `无效的院系ID: ${departmentId}`,
+      "专业列表响应不是数组",
+    )
+  }
+
+  private async runStorageCall<T>(
+    tag: string,
+    call: () => Promise<ApiResponse<T>>,
+    requireData: boolean,
+  ): Promise<ApiResponse<T | null>> {
+    try {
+      const response = await call()
+      if (response.error || (requireData && !response.data)) {
+        console.warn(`[TreeApi] ${tag} failed:`, response.error)
+        return { data: null, error: response.error, status: response.status }
+      }
+      return { data: response.data, error: null, status: 200 }
+    } catch (error) {
+      console.error(`[TreeApi] ${tag} exception:`, error)
+      return { data: null, error: String(error), status: 500 }
+    }
+  }
+
   async getUniversityUsers(
     universityId: string,
     semesterId?: number | null,
   ): Promise<ApiResponse<UniversityMember[] | null>> {
     const resolvedUniversityId = extractNumericIdFromNodeId(universityId)
-    console.log(`[TreeApi] getUniversityUsers(${resolvedUniversityId}) 开始加载成员数据`)
-
-    try {
-      const queryParams = new URLSearchParams()
-      queryParams.set("collegeId", resolvedUniversityId)
-      appendSemesterId(queryParams, semesterId)
-
-      const response = await this.storage.getFromApi<UniversityMember[]>(
-        `/api/v5/manage/users?${queryParams.toString()}`
-      )
-
-      if (response.error || !response.data) {
-        console.warn(`[TreeApi] 获取学校成员失败:`, response.error)
-        return { data: null, error: response.error, status: response.status }
-      }
-
-      console.log(`[TreeApi] getUniversityUsers(${resolvedUniversityId}) 返回 ${response.data.length} 个成员`)
-      return { data: response.data, error: null, status: 200 }
-    } catch (error) {
-      console.error(`[TreeApi] getUniversityUsers(${resolvedUniversityId}) 错误:`, error)
-      return { data: null, error: String(error), status: 500 }
-    }
+    const queryParams = new URLSearchParams()
+    queryParams.set("collegeId", resolvedUniversityId)
+    appendSemesterId(queryParams, semesterId)
+    return this.runStorageCall(
+      "getUniversityUsers",
+      () => this.storage.getFromApi<UniversityMember[]>(`/api/v5/manage/users?${queryParams.toString()}`),
+      true,
+    )
   }
 
-  /**
-   * 获取院系的成员列表
-   * 通过 /api/v5/manage/users 获取院系成员数据
-   * @param departmentId 院系ID（可带有前缀的字符串）
-   * @returns 成员数组
-   */
   async getDepartmentUsers(
     departmentId: string,
     semesterId?: number | null,
   ): Promise<ApiResponse<DepartmentMember[] | null>> {
     const resolvedDepartmentId = extractNumericIdFromNodeId(departmentId)
-    console.log(`[TreeApi] getDepartmentUsers(${resolvedDepartmentId}) 开始加载成员数据`)
-
-    try {
-      const authUser = getStoredAuthUser()
-      if (typeof authUser?.collegeId !== "number") {
-        console.warn("[TreeApi] 获取院系成员失败: 缺少有效的 collegeId")
-        return { data: null, error: "Missing collegeId for department users request", status: 400 }
-      }
-
-      const queryParams = new URLSearchParams()
-      queryParams.set("collegeId", String(authUser.collegeId))
-      queryParams.set("departmentId", resolvedDepartmentId)
-      appendSemesterId(queryParams, semesterId)
-
-      const response = await this.storage.getFromApi<DepartmentMember[]>(
-        `/api/v5/manage/users?${queryParams.toString()}`
-      )
-
-      if (response.error || !response.data) {
-        console.warn(`[TreeApi] 获取院系成员失败:`, response.error)
-        return { data: null, error: response.error, status: response.status }
-      }
-
-      console.log(
-        `[TreeApi] getDepartmentUsers(${resolvedDepartmentId}) 返回 ${response.data.length} 个成员`
-      )
-
-      return { data: response.data, error: null, status: 200 }
-    } catch (error) {
-      console.error(`[TreeApi] getDepartmentUsers(${resolvedDepartmentId}) 错误:`, error)
-      return { data: null, error: String(error), status: 500 }
+    const authUser = getStoredAuthUser()
+    if (typeof authUser?.collegeId !== "number") {
+      console.warn("[TreeApi] getDepartmentUsers missing collegeId")
+      return { data: null, error: "Missing collegeId for department users request", status: 400 }
     }
+    const queryParams = new URLSearchParams()
+    queryParams.set("collegeId", String(authUser.collegeId))
+    queryParams.set("departmentId", resolvedDepartmentId)
+    appendSemesterId(queryParams, semesterId)
+    return this.runStorageCall(
+      "getDepartmentUsers",
+      () => this.storage.getFromApi<DepartmentMember[]>(`/api/v5/manage/users?${queryParams.toString()}`),
+      true,
+    )
   }
 
-  /**
-   * 创建院系
-   * 通过 /api/v5/tree/department 在当前学期创建新院系
-   * @param collegeId 学校ID
-   * @param name 院系名称
-   * @param semesterId 当前学期ID
-   * @returns 创建结果
-   */
   async createDepartment(collegeId: string, name: string, semesterId?: number | null): Promise<ApiResponse<any>> {
     const resolvedCollegeId = extractNumericIdFromNodeId(collegeId)
-    console.log(`[TreeApi] createDepartment(${resolvedCollegeId}, ${name}) 开始创建院系`)
-
-    try {
-      const queryParams = new URLSearchParams()
-      if (typeof semesterId === "number" && Number.isFinite(semesterId)) {
-        queryParams.set("semesterId", String(semesterId))
-      } else {
-        return { data: null, error: "缺少当前学期，无法创建院系", status: 400 }
-      }
-
-      const response = await this.storage.postToApi<any>(
-        `/api/v5/tree/department?${queryParams.toString()}`,
-        {
-          id: 0,
-          collegeid: parseInt(resolvedCollegeId, 10),
-          name,
-          del: 0,
-        }
-      )
-
-      if (response.error) {
-        console.warn(`[TreeApi] 创建院系失败:`, response.error)
-        return { data: null, error: response.error, status: response.status }
-      }
-
-      console.log(`[TreeApi] createDepartment 创建成功`)
-      return { data: response.data, error: null, status: 200 }
-    } catch (error) {
-      console.error(`[TreeApi] createDepartment 错误:`, error)
-      return { data: null, error: String(error), status: 500 }
+    const queryParams = new URLSearchParams()
+    if (typeof semesterId === "number" && Number.isFinite(semesterId)) {
+      queryParams.set("semesterId", String(semesterId))
+    } else {
+      return { data: null, error: "缺少当前学期，无法创建院系", status: 400 }
     }
+    return this.runStorageCall(
+      "createDepartment",
+      () => this.storage.postToApi<any>(
+        `/api/v5/tree/department?${queryParams.toString()}`,
+        { id: 0, collegeid: parseInt(resolvedCollegeId, 10), name, del: 0 },
+      ),
+      false,
+    )
   }
 
-  /**
-   * 更新院系
-   * 通过 /api/v3/manage/updateDepartment 更新已有院系
-   * @param departmentId 院系ID（nodeId 格式）
-   * @param collegeId 所属学校ID（nodeId 格式）
-   * @param name 院系名称
-   * @returns 更新结果
-   */
   async updateDepartment(departmentId: string, collegeId: string, name: string): Promise<ApiResponse<any>> {
     const resolvedDeptId = extractNumericIdFromNodeId(departmentId)
     const resolvedCollegeId = extractNumericIdFromNodeId(collegeId)
-    console.log(`[TreeApi] updateDepartment(${resolvedDeptId}, ${resolvedCollegeId}, ${name}) 开始更新院系`)
-
-    try {
-      const response = await this.storage.postToApi<any>(
-        `/api/v3/manage/updateDepartment`,
-        {
-          id: parseInt(resolvedDeptId, 10),
-          collegeid: parseInt(resolvedCollegeId, 10),
-          name,
-          del: 0,
-        }
-      )
-
-      if (response.error) {
-        console.warn(`[TreeApi] 更新院系失败:`, response.error)
-        return { data: null, error: response.error, status: response.status }
-      }
-
-      console.log(`[TreeApi] updateDepartment 更新成功`)
-      return { data: response.data, error: null, status: 200 }
-    } catch (error) {
-      console.error(`[TreeApi] updateDepartment 错误:`, error)
-      return { data: null, error: String(error), status: 500 }
-    }
+    return this.runStorageCall(
+      "updateDepartment",
+      () => this.storage.postToApi<any>(
+        "/api/v3/manage/updateDepartment",
+        { id: parseInt(resolvedDeptId, 10), collegeid: parseInt(resolvedCollegeId, 10), name, del: 0 },
+      ),
+      false,
+    )
   }
 }

@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ChevronDown, Palette, Eye, EyeOff, MessageSquareWarning, LayoutDashboard } from "lucide-react"
@@ -29,15 +30,27 @@ import { api, getStoredAuthToken, getStoredAuthUser, clearAllAuthData } from "@/
 import { useActivePageTracker } from "@/shared/hooks/use-active-page-tracker"
 import { usePermission } from "@/shared/hooks/use-permission"
 import { useHasMounted } from "@/shared/hooks/use-has-mounted"
-import { AiAssistantDrawer } from "./ai-assistant-drawer"
 import { useLoadingStore } from "@/shared/stores/loading-store"
 import { useAiCanvasStore } from "@/shared/stores/ai-canvas-store"
 import { showError, showSuccess, showWarning } from "@/shared/utils/toast-utils"
 import type { InitialCanvasData } from "@/types/ai-assistant"
-import { IdentitySwitchDialog } from "./identity-switch-dialog"
 import { SemesterManagement } from "@/modules/universities/components/shared/semester-management"
 import { useLocalStorage } from "@/shared/hooks/use-local-storage"
-import { FeedbackDialog } from "./feedback-dialog"
+
+const AiAssistantDrawer = dynamic(
+  () => import("./ai-assistant-drawer").then((mod) => mod.AiAssistantDrawer),
+  { ssr: false },
+)
+
+const IdentitySwitchDialog = dynamic(
+  () => import("./identity-switch-dialog").then((mod) => mod.IdentitySwitchDialog),
+  { ssr: false },
+)
+
+const FeedbackDialog = dynamic(
+  () => import("./feedback-dialog").then((mod) => mod.FeedbackDialog),
+  { ssr: false },
+)
 import {
   Tooltip,
   TooltipContent,
@@ -180,6 +193,7 @@ export function Header({ currentPath, treeData }: HeaderProps) {
   const router = useRouter()
   const { can } = usePermission()
   const [courseDevDrawerOpen, setCourseDevDrawerOpen] = useState(false)
+  const [hasOpenedAiDrawer, setHasOpenedAiDrawer] = useState(false)
   const [currentTheme, setCurrentTheme] = useState<keyof typeof COLOR_THEMES>("appleBlue")
   const [userName, setUserName] = useState<string>("用户")
   const [aiInitialCanvasData, setAiInitialCanvasData] = useState<InitialCanvasData | null>(null)
@@ -350,6 +364,7 @@ export function Header({ currentPath, treeData }: HeaderProps) {
     if (isAiLoading) return
     const hasCourseCanvasProvider = !!prepareCanvasData
     setAiInitialCanvasData(hasCourseCanvasProvider ? EMPTY_INITIAL_CANVAS_DATA : null)
+    setHasOpenedAiDrawer(true)
     setCourseDevDrawerOpen(true)
 
     if (!hasCourseCanvasProvider) {
@@ -559,40 +574,46 @@ export function Header({ currentPath, treeData }: HeaderProps) {
           </Button>
         </div>
       </div>
-      <AiAssistantDrawer
-        open={courseDevDrawerOpen}
-        onOpenChange={(open) => {
-          setCourseDevDrawerOpen(open)
-          if (!open) {
-            stopLoading()
-            setAiInitialCanvasData(null)
-          }
-        }}
-        userName={userName}
-        treeData={treeData}
-        initialCanvasData={aiInitialCanvasData}
-      />
+      {hasOpenedAiDrawer || courseDevDrawerOpen ? (
+        <AiAssistantDrawer
+          open={courseDevDrawerOpen}
+          onOpenChange={(open) => {
+            setCourseDevDrawerOpen(open)
+            if (!open) {
+              stopLoading()
+              setAiInitialCanvasData(null)
+            }
+          }}
+          userName={userName}
+          treeData={treeData}
+          initialCanvasData={aiInitialCanvasData}
+        />
+      ) : null}
 
-      <IdentitySwitchDialog
-        open={identitySwitchDialogOpen}
-        onOpenChange={setIdentitySwitchDialogOpen}
-        userId={authUserId}
-        onSchoolChange={setCurrentSchoolId}
-      />
+      {identitySwitchDialogOpen ? (
+        <IdentitySwitchDialog
+          open={identitySwitchDialogOpen}
+          onOpenChange={setIdentitySwitchDialogOpen}
+          userId={authUserId}
+          onSchoolChange={setCurrentSchoolId}
+        />
+      ) : null}
 
-      <FeedbackDialog
-        open={feedbackDialogOpen}
-        onOpenChange={(nextOpen) => {
-          setFeedbackDialogOpen(nextOpen)
-          if (!nextOpen) {
-            void refreshFeedbackUnreadCount(true)
-          }
-        }}
-        treeData={treeData ?? null}
-        currentSchoolId={activeCollegeId}
-        unreadCount={feedbackUnreadCount}
-        onUnreadChange={setFeedbackUnreadCount}
-      />
+      {feedbackDialogOpen ? (
+        <FeedbackDialog
+          open={feedbackDialogOpen}
+          onOpenChange={(nextOpen) => {
+            setFeedbackDialogOpen(nextOpen)
+            if (!nextOpen) {
+              void refreshFeedbackUnreadCount(true)
+            }
+          }}
+          treeData={treeData ?? null}
+          currentSchoolId={activeCollegeId}
+          unreadCount={feedbackUnreadCount}
+          onUnreadChange={setFeedbackUnreadCount}
+        />
+      ) : null}
 
       <AlertDialog
         open={resetPasswordDialogOpen}

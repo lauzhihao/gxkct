@@ -12,9 +12,53 @@ export interface MajorCacheItem {
 }
 
 const MAJOR_CACHE_KEY = "education-major-cache"
+const MAX_MAJOR_CACHE_ENTRIES = 50
 
 function isCacheRecord(value: unknown): value is Record<string, MajorCacheItem> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function normalizeSemesterId(semesterId: number | null | undefined): number | null {
+  return typeof semesterId === "number" && Number.isFinite(semesterId) ? semesterId : null
+}
+
+function pruneMajorCache(cache: Record<string, MajorCacheItem>): void {
+  const keys = Object.keys(cache)
+  if (keys.length > MAX_MAJOR_CACHE_ENTRIES) {
+    const overflow = keys.length - MAX_MAJOR_CACHE_ENTRIES
+    for (let i = 0; i < overflow; i++) {
+      delete cache[keys[i]]
+    }
+  }
+}
+
+function writeMajorItems(cache: Record<string, MajorCacheItem>, items: MajorCacheItem[]): void {
+  items.forEach((item) => {
+    if (!item.majorId) {
+      return
+    }
+    if (item.majorId in cache) {
+      delete cache[item.majorId]
+    }
+    cache[item.majorId] = item
+  })
+  pruneMajorCache(cache)
+}
+
+function deleteDepartmentEntries(
+  cache: Record<string, MajorCacheItem>,
+  departmentId: string,
+  semesterId?: number | null,
+): void {
+  const normalizedSemesterId = normalizeSemesterId(semesterId)
+  Object.entries(cache).forEach(([majorId, item]) => {
+    const itemDepartmentId = typeof item.departmentId === "string" ? item.departmentId : ""
+    const itemSemesterId = normalizeSemesterId(item.semesterId)
+
+    if (itemDepartmentId === departmentId && itemSemesterId === normalizedSemesterId) {
+      delete cache[majorId]
+    }
+  })
 }
 
 export function getAllMajorCache(): Record<string, MajorCacheItem> {
@@ -43,7 +87,19 @@ export function getMajorCache(majorId: string): MajorCacheItem | null {
   }
 
   const cache = getAllMajorCache()
-  return cache[majorId] ?? null
+  const entry = cache[majorId]
+  if (!entry) {
+    return null
+  }
+
+  try {
+    delete cache[majorId]
+    cache[majorId] = entry
+    sessionStorage.setItem(MAJOR_CACHE_KEY, JSON.stringify(cache))
+  } catch {
+    // Ignore storage write errors on LRU touch
+  }
+  return entry
 }
 
 export function setMajorCacheBatch(items: MajorCacheItem[]): void {
@@ -51,16 +107,10 @@ export function setMajorCacheBatch(items: MajorCacheItem[]): void {
 
   try {
     const cache = getAllMajorCache()
-    items.forEach((item) => {
-      if (!item.majorId) {
-        return
-      }
-
-      cache[item.majorId] = item
-    })
+    writeMajorItems(cache, items)
     sessionStorage.setItem(MAJOR_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[MajorCache] 批量写入缓存失败:", error)
+    console.error("[MajorCache] failed to batch write cache:", error)
   }
 }
 
@@ -73,32 +123,11 @@ export function syncMajorCacheForDepartment(
 
   try {
     const cache = getAllMajorCache()
-    const normalizedSemesterId = typeof semesterId === "number" && Number.isFinite(semesterId)
-      ? semesterId
-      : null
-
-    Object.entries(cache).forEach(([majorId, item]) => {
-      const itemDepartmentId = typeof item.departmentId === "string" ? item.departmentId : ""
-      const itemSemesterId = typeof item.semesterId === "number" && Number.isFinite(item.semesterId)
-        ? item.semesterId
-        : null
-
-      if (itemDepartmentId === departmentId && itemSemesterId === normalizedSemesterId) {
-        delete cache[majorId]
-      }
-    })
-
-    items.forEach((item) => {
-      if (!item.majorId) {
-        return
-      }
-
-      cache[item.majorId] = item
-    })
-
+    deleteDepartmentEntries(cache, departmentId, semesterId)
+    writeMajorItems(cache, items)
     sessionStorage.setItem(MAJOR_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[MajorCache] 同步院系缓存失败:", error)
+    console.error("[MajorCache] failed to sync department cache:", error)
   }
 }
 
@@ -110,24 +139,10 @@ export function clearMajorCacheForDepartment(
 
   try {
     const cache = getAllMajorCache()
-    const normalizedSemesterId = typeof semesterId === "number" && Number.isFinite(semesterId)
-      ? semesterId
-      : null
-
-    Object.entries(cache).forEach(([majorId, item]) => {
-      const itemDepartmentId = typeof item.departmentId === "string" ? item.departmentId : ""
-      const itemSemesterId = typeof item.semesterId === "number" && Number.isFinite(item.semesterId)
-        ? item.semesterId
-        : null
-
-      if (itemDepartmentId === departmentId && itemSemesterId === normalizedSemesterId) {
-        delete cache[majorId]
-      }
-    })
-
+    deleteDepartmentEntries(cache, departmentId, semesterId)
     sessionStorage.setItem(MAJOR_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[MajorCache] 清理院系缓存失败:", error)
+    console.error("[MajorCache] failed to clear department cache:", error)
   }
 }
 
@@ -143,7 +158,7 @@ export function removeMajorCache(majorId: string): void {
     delete cache[majorId]
     sessionStorage.setItem(MAJOR_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[MajorCache] 删除缓存失败:", error)
+    console.error("[MajorCache] failed to remove cache:", error)
   }
 }
 
@@ -153,6 +168,6 @@ export function clearMajorCache(): void {
   try {
     sessionStorage.removeItem(MAJOR_CACHE_KEY)
   } catch (error) {
-    console.error("[MajorCache] 清空缓存失败:", error)
+    console.error("[MajorCache] failed to clear cache:", error)
   }
 }
