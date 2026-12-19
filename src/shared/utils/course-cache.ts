@@ -1,11 +1,10 @@
 /**
  * 课程缓存工具
- * 用于在 sessionStorage 中维护课程基本信息缓存
+ * 用于在 sessionStorage 中维护课程基本信息缓存（LRU 上限 50 条）
  * 每次进入专业详情页时用最新接口数据更新缓存
  * 退出登录时会清空缓存
  */
 
-// 课程缓存项的数据结构
 export interface CourseCacheItem {
   courseId: string
   courseName: string
@@ -13,12 +12,30 @@ export interface CourseCacheItem {
   instructors: string[]
 }
 
-// sessionStorage 缓存键
 const COURSE_CACHE_KEY = "education-course-cache"
+const MAX_COURSE_CACHE_ENTRIES = 50
 
-/**
- * 获取所有课程缓存
- */
+function touchAndPruneCache(
+  cache: Record<string, CourseCacheItem>,
+  items: CourseCacheItem[],
+): void {
+  for (const item of items) {
+    if (!item.courseId) continue
+    if (item.courseId in cache) {
+      delete cache[item.courseId]
+    }
+    cache[item.courseId] = item
+  }
+
+  const keys = Object.keys(cache)
+  if (keys.length > MAX_COURSE_CACHE_ENTRIES) {
+    const overflow = keys.length - MAX_COURSE_CACHE_ENTRIES
+    for (let i = 0; i < overflow; i++) {
+      delete cache[keys[i]]
+    }
+  }
+}
+
 export function getAllCourseCache(): Record<string, CourseCacheItem> {
   if (typeof window === "undefined") return {}
   try {
@@ -29,66 +46,53 @@ export function getAllCourseCache(): Record<string, CourseCacheItem> {
   }
 }
 
-/**
- * 根据课程ID获取缓存的课程信息
- */
 export function getCourseCache(courseId: string): CourseCacheItem | null {
+  if (!courseId) return null
   const cache = getAllCourseCache()
-  return cache[courseId] || null
-}
+  const entry = cache[courseId]
+  if (!entry) return null
 
-/**
- * 设置单个课程缓存
- */
-export function setCourseCache(item: CourseCacheItem): void {
-  if (typeof window === "undefined") return
   try {
-    const cache = getAllCourseCache()
-    cache[item.courseId] = item
+    delete cache[courseId]
+    cache[courseId] = entry
     sessionStorage.setItem(COURSE_CACHE_KEY, JSON.stringify(cache))
-  } catch (error) {
-    console.error("[CourseCache] 写入缓存失败:", error)
+  } catch {
+    // Ignore storage write errors on LRU touch
   }
+  return entry
 }
 
-/**
- * 批量设置课程缓存
- */
+export function setCourseCache(item: CourseCacheItem): void {
+  setCourseCacheBatch([item])
+}
+
 export function setCourseCacheBatch(items: CourseCacheItem[]): void {
   if (typeof window === "undefined") return
   try {
     const cache = getAllCourseCache()
-    items.forEach((item) => {
-      cache[item.courseId] = item
-    })
+    touchAndPruneCache(cache, items)
     sessionStorage.setItem(COURSE_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[CourseCache] 批量写入缓存失败:", error)
+    console.error("[CourseCache] failed to write cache:", error)
   }
 }
 
-/**
- * 删除单个课程缓存
- */
 export function removeCourseCache(courseId: string): void {
-  if (typeof window === "undefined") return
+  if (typeof window === "undefined" || !courseId) return
   try {
     const cache = getAllCourseCache()
     delete cache[courseId]
     sessionStorage.setItem(COURSE_CACHE_KEY, JSON.stringify(cache))
   } catch (error) {
-    console.error("[CourseCache] 删除缓存失败:", error)
+    console.error("[CourseCache] failed to remove cache:", error)
   }
 }
 
-/**
- * 清空所有课程缓存
- */
 export function clearCourseCache(): void {
   if (typeof window === "undefined") return
   try {
     sessionStorage.removeItem(COURSE_CACHE_KEY)
   } catch (error) {
-    console.error("[CourseCache] 清空缓存失败:", error)
+    console.error("[CourseCache] failed to clear cache:", error)
   }
 }

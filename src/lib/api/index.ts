@@ -47,7 +47,6 @@ import {
   type FeedbackMarkReadResponse,
 } from "./message-api"
 import { EditHistoryApi, type EditHistoryListItem, type EditHistoryDetailItem } from "./edit-history-api"
-import { initializeMockData, resetMockData } from "./data-initializer"
 import { getApiConfig, buildApiUrl, type ApiConfig } from "./config"
 import { StorageAdapter } from "./storage-adapter"
 import {
@@ -67,25 +66,46 @@ import {
   type AuthResponse,
 } from "./auth-config"
 
-// 创建API实例
-const storageAdapter = new StorageAdapter()
+// Lazy-initialized API instances so routes like /login do not eagerly construct all 16 services.
+let _storageAdapter: StorageAdapter | undefined
+let _tree: TreeApi | undefined
+let _users: UserApi | undefined
+let _matrices: MatrixApi | undefined
+let _resources: ResourceApi | undefined
+let _config: ConfigApi | undefined
+let _preferences: PreferenceApi | undefined
+let _teachingTasks: TeachingTaskApi | undefined
+let _courseDetail: CourseDetailApi | undefined
+let _occupation: OccupationApi | undefined
+let _courseGoals: CourseGoalsApi | undefined
+let _coursePoints: CoursePointsApi | undefined
+let _projectTeachGoal: ProjectTeachGoalApi | undefined
+let _semesters: SemesterApi | undefined
+let _workshop: WorkshopApi | undefined
+let _message: MessageApi | undefined
+let _editHistory: EditHistoryApi | undefined
+
+function getStorageAdapter(): StorageAdapter {
+  return (_storageAdapter ??= new StorageAdapter())
+}
+
 export const api = {
-  tree: new TreeApi(),
-  users: new UserApi(),
-  matrices: new MatrixApi(),
-  resources: new ResourceApi(),
-  config: new ConfigApi(),
-  preferences: new PreferenceApi(),
-  teachingTasks: new TeachingTaskApi(),
-  courseDetail: new CourseDetailApi(),
-  occupation: new OccupationApi(),
-  courseGoals: new CourseGoalsApi(),
-  coursePoints: new CoursePointsApi(storageAdapter),
-  projectTeachGoal: new ProjectTeachGoalApi(),
-  semesters: new SemesterApi(),
-  workshop: new WorkshopApi(),
-  message: new MessageApi(),
-  editHistory: new EditHistoryApi(),
+  get tree(): TreeApi { return (_tree ??= new TreeApi()) },
+  get users(): UserApi { return (_users ??= new UserApi()) },
+  get matrices(): MatrixApi { return (_matrices ??= new MatrixApi()) },
+  get resources(): ResourceApi { return (_resources ??= new ResourceApi()) },
+  get config(): ConfigApi { return (_config ??= new ConfigApi()) },
+  get preferences(): PreferenceApi { return (_preferences ??= new PreferenceApi()) },
+  get teachingTasks(): TeachingTaskApi { return (_teachingTasks ??= new TeachingTaskApi()) },
+  get courseDetail(): CourseDetailApi { return (_courseDetail ??= new CourseDetailApi()) },
+  get occupation(): OccupationApi { return (_occupation ??= new OccupationApi()) },
+  get courseGoals(): CourseGoalsApi { return (_courseGoals ??= new CourseGoalsApi()) },
+  get coursePoints(): CoursePointsApi { return (_coursePoints ??= new CoursePointsApi(getStorageAdapter())) },
+  get projectTeachGoal(): ProjectTeachGoalApi { return (_projectTeachGoal ??= new ProjectTeachGoalApi()) },
+  get semesters(): SemesterApi { return (_semesters ??= new SemesterApi()) },
+  get workshop(): WorkshopApi { return (_workshop ??= new WorkshopApi()) },
+  get message(): MessageApi { return (_message ??= new MessageApi()) },
+  get editHistory(): EditHistoryApi { return (_editHistory ??= new EditHistoryApi()) },
 }
 
 // 导出API类
@@ -151,9 +171,6 @@ export type {
   StoredSemesterContext,
 } from "@/types"
 export type { ApiResponse, BackendResponse } from "./types"
-
-// 导出初始化函数
-export { initializeMockData, resetMockData }
 
 // 导出响应处理函数
 export { handleBackendResponse, createSuccessResponse, createErrorResponse } from "./response-handler"

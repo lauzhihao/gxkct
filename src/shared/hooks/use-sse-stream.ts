@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useCallback } from "react"
+import { useRef, useCallback, useEffect } from "react"
 import {
   isCanvasEvent,
   isStatusEvent,
@@ -207,6 +207,13 @@ export function useSSEStream(options: SSEStreamOptions): SSEStreamResult {
     controllerRef.current = null
   }, [])
 
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort()
+      controllerRef.current = null
+    }
+  }, [])
+
   /**
    * 处理单行 SSE 数据
    */
@@ -338,6 +345,7 @@ export function useSSEStream(options: SSEStreamOptions): SSEStreamResult {
     let streamError: ErrorEventMessage | null = null
     let generationSummary: GenerationSummaryEventMessage | null = null
     let sawDone = false
+    let streamEof = false
     // 合并基础选项和临时选项
     const opts: SSEStreamOptions = { ...optionsRef.current, ...overrideOptions }
     const controller = controllerRef.current
@@ -351,7 +359,10 @@ export function useSSEStream(options: SSEStreamOptions): SSEStreamResult {
         if (controller?.signal.aborted) {
           throw createAbortError()
         }
-        if (done) break
+        if (done) {
+          streamEof = true
+          break
+        }
 
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
@@ -386,10 +397,19 @@ export function useSSEStream(options: SSEStreamOptions): SSEStreamResult {
         try {
           await reader.cancel()
         } catch (cancelError) {
-          console.warn("结束 SSE reader 失败", cancelError)
+          console.warn("[SSE] failed to cancel reader:", cancelError)
+        }
+      } else if (!streamEof) {
+        try {
+          await reader.cancel()
+        } catch {
+          // Ignore cancel errors when aborting or disconnecting early
         }
       }
       reader.releaseLock()
+      if (controller && controllerRef.current === controller) {
+        controllerRef.current = null
+      }
     }
 
     const isCompatiblePartialError = Boolean(
