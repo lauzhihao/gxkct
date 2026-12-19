@@ -103,6 +103,14 @@ export function MajorMatrix(props: MajorMatrixProps) {
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const matrixRequestGenerationRef = useRef(0)
 
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
+      }
+    }
+  }, [])
+
   const handleSearchChange = useCallback((value: string) => {
     setSearchInput(value)
     if (debounceTimerRef.current) {
@@ -200,11 +208,11 @@ export function MajorMatrix(props: MajorMatrixProps) {
           const rawName = courseNode.nodeName
 
           if (typeof rawId !== "string" || rawId.trim() === "") {
-            console.error("[MajorMatrix] 跳过课程：缺少有效 courseId", courseNode)
+            console.error("[MajorMatrix] skipped course missing valid courseId:", courseNode)
             continue
           }
           if (typeof rawName !== "string" || rawName.trim() === "") {
-            console.error("[MajorMatrix] 跳过课程：缺少有效 courseName", courseNode)
+            console.error("[MajorMatrix] skipped course missing valid courseName:", courseNode)
             continue
           }
 
@@ -256,7 +264,7 @@ export function MajorMatrix(props: MajorMatrixProps) {
 
     const workers = Array.from({ length: concurrency }, () => runWorker())
     Promise.all(workers).catch((error) => {
-      console.error("[MajorMatrix] 分批加载课程矩阵失败:", error)
+      console.error("[MajorMatrix] batch load course matrix failed:", error)
     })
 
     return () => {
@@ -294,18 +302,7 @@ export function MajorMatrix(props: MajorMatrixProps) {
 
   // 检测指标点文本是否被截断
   useEffect(() => {
-    const newClampedIndicators = new Set<string>()
-    indicatorRefsMap.current.forEach((element, key) => {
-      if (!expandedIndicators.has(key) && element.scrollHeight > element.clientHeight) {
-        newClampedIndicators.add(key)
-      }
-    })
-    setClampedIndicators(newClampedIndicators)
-  }, [expandedIndicators])
-
-  // 初始化时检测指标点截断状态
-  useEffect(() => {
-    const timer = setTimeout(() => {
+    const measure = () => {
       const newClampedIndicators = new Set<string>()
       indicatorRefsMap.current.forEach((element, key) => {
         if (!expandedIndicators.has(key) && element.scrollHeight > element.clientHeight) {
@@ -313,7 +310,9 @@ export function MajorMatrix(props: MajorMatrixProps) {
         }
       })
       setClampedIndicators(newClampedIndicators)
-    }, 100)
+    }
+    measure()
+    const timer = setTimeout(measure, 100)
     return () => clearTimeout(timer)
   }, [node, expandedIndicators])
 
@@ -462,7 +461,7 @@ export function MajorMatrix(props: MajorMatrixProps) {
       for (const course of affectedCourses) {
         const courseId = course.courseId
         const relationDiff = buildCourseRelationDiff(courseId)
-        console.log("[MajorMatrix] 课程指标点支撑关系 diff:", {
+        console.log("[MajorMatrix] course indicator relation diff:", {
           courseId,
           courseName: course.courseName,
           addedIndicatorIds: relationDiff.addedIndicatorIds,
@@ -560,15 +559,18 @@ export function MajorMatrix(props: MajorMatrixProps) {
     setIsEditingMatrix(true)
   }
 
+  const handleSaveMatrixRef = useRef(handleSaveMatrix)
+  handleSaveMatrixRef.current = handleSaveMatrix
+
   useEffect(() => {
     if (!canManageMatrix || !isEditingMatrix) return
 
     const autoSaveInterval = setInterval(() => {
-      handleSaveMatrix(true)
+      void handleSaveMatrixRef.current(true)
     }, 10000)
 
     return () => clearInterval(autoSaveInterval)
-  }, [canManageMatrix, isEditingMatrix, matrixSupportLevels, handleSaveMatrix])
+  }, [canManageMatrix, isEditingMatrix])
 
   const graduationRequirements = getGraduationRequirements()
 
@@ -698,6 +700,8 @@ export function MajorMatrix(props: MajorMatrixProps) {
                               ref={(el) => {
                                 if (el) {
                                   textRefsMap.current.set(reqIndex, el)
+                                } else {
+                                  textRefsMap.current.delete(reqIndex)
                                 }
                               }}
                               className={isExpanded ? "" : "line-clamp-2"}
@@ -750,6 +754,8 @@ export function MajorMatrix(props: MajorMatrixProps) {
                               ref={(el) => {
                                 if (el) {
                                   indicatorRefsMap.current.set(indicatorKey, el)
+                                } else {
+                                  indicatorRefsMap.current.delete(indicatorKey)
                                 }
                               }}
                               className={isExpanded ? "break-words" : "line-clamp-3 break-words"}

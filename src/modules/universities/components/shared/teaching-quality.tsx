@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import type { TreeNode, TeachingSupervisoryTask, TaskEvaluationCriteria, Long } from "@/types"
 import { LoadingState } from "@/shared/components/ui/loading-state"
 
@@ -20,13 +21,35 @@ declare global {
 import { Button } from "@/shared/components/ui/button"
 import { Plus } from "lucide-react"
 import { TeachingTaskList } from "./shared/teaching-task-list"
-import { TeachingTaskEvaluation } from "./teaching-task-evaluation"
-import { TeachingTaskFormPage } from "./teaching-task-form-page"
 import { useTeachingTasks } from "@/modules/universities/hooks/use-teaching-tasks"
-import { DeptEvaluationList, TargetEvaluationList } from "@/shared/components/supervision"
 import { usePermission } from "@/shared/hooks/use-permission"
 import { useSemesterReadonly } from "@/shared/hooks/use-semester-readonly"
 import { useSemesterStore } from "@/shared/stores/semester-store"
+
+const viewLoadingFallback = () => <LoadingState title="加载中..." className="py-12" />
+
+const TeachingTaskEvaluation = dynamic(
+  () => import("./teaching-task-evaluation").then((m) => m.TeachingTaskEvaluation),
+  { ssr: false, loading: viewLoadingFallback },
+)
+const TeachingTaskFormPage = dynamic(
+  () => import("./teaching-task-form-page").then((m) => m.TeachingTaskFormPage),
+  { ssr: false, loading: viewLoadingFallback },
+)
+const DeptEvaluationList = dynamic(
+  () => import("@/shared/components/supervision").then((m) => m.DeptEvaluationList),
+  { ssr: false, loading: viewLoadingFallback },
+)
+const TargetEvaluationList = dynamic(
+  () => import("@/shared/components/supervision").then((m) => m.TargetEvaluationList),
+  { ssr: false, loading: viewLoadingFallback },
+)
+
+const STATUS_SUMMARY_ITEMS = [
+  { key: "not_started" as const, label: "未开始" },
+  { key: "in_progress" as const, label: "进行中" },
+  { key: "completed" as const, label: "已结束" },
+]
 
 interface TeachingQualityProps {
   node: TreeNode
@@ -66,9 +89,11 @@ export function TeachingQuality({ node }: TeachingQualityProps) {
   }, [selectedSemesterId])
 
   // 计算各状态的任务数
-  const notStartedCount = tasks.filter((t) => t.status === "not_started").length
-  const inProgressCount = tasks.filter((t) => t.status === "in_progress").length
-  const completedCount = tasks.filter((t) => t.status === "completed").length
+  const statusCounts: Record<"not_started" | "in_progress" | "completed", number> = {
+    not_started: tasks.filter((t) => t.status === "not_started").length,
+    in_progress: tasks.filter((t) => t.status === "in_progress").length,
+    completed: tasks.filter((t) => t.status === "completed").length,
+  }
 
   const handleCreateTask = async (taskData: TeachingTaskDraft) => {
     if (!canCreateTeachingTask) {
@@ -301,53 +326,28 @@ export function TeachingQuality({ node }: TeachingQualityProps) {
 
         {/* Statistics Cards */}
         <div className="grid gap-4 grid-cols-3">
-          <Card
-            className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all cursor-pointer"
-            onClick={() => setSelectedStatus(selectedStatus === "not_started" ? null : "not_started")}
-          >
-            <CardContent className="p-4">
-              <div className="flex flex-col items-center justify-center gap-3">
-                <div className="text-3xl font-bold text-foreground">{notStartedCount}</div>
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <span>未开始</span>
+          {STATUS_SUMMARY_ITEMS.map((item) => (
+            <Card
+              key={item.key}
+              className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all cursor-pointer"
+              onClick={() => setSelectedStatus(selectedStatus === item.key ? null : item.key)}
+            >
+              <CardContent className="p-4">
+                <div className="flex flex-col items-center justify-center gap-3">
+                  <div className="text-3xl font-bold text-foreground">{statusCounts[item.key]}</div>
+                  <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <span>{item.label}</span>
+                  </div>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all cursor-pointer"
-            onClick={() => setSelectedStatus(selectedStatus === "in_progress" ? null : "in_progress")}
-          >
-            <CardContent className="p-4">
-              <div className="flex flex-col items-center justify-center gap-3">
-                <div className="text-3xl font-bold text-foreground">{inProgressCount}</div>
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <span>进行中</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card
-            className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all cursor-pointer"
-            onClick={() => setSelectedStatus(selectedStatus === "completed" ? null : "completed")}
-          >
-            <CardContent className="p-4">
-              <div className="flex flex-col items-center justify-center gap-3">
-                <div className="text-3xl font-bold text-foreground">{completedCount}</div>
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <span>已结束</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
         {/* Teaching Tasks List */}
         <div className="space-y-3">
           <h3 className="text-base font-medium text-foreground">
-            {selectedStatus ? `${["未开始", "进行中", "已结束"][["not_started", "in_progress", "completed"].indexOf(selectedStatus)]}的任务` : "教学质量督导任务"}
+            {selectedStatus ? `${STATUS_SUMMARY_ITEMS.find((item) => item.key === selectedStatus)?.label}的任务` : "教学质量督导任务"}
           </h3>
           <TeachingTaskList
             tasks={tasks}

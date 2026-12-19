@@ -110,7 +110,7 @@ export function useMajorDetail(majorId: string | null | undefined): UseMajorDeta
           setDetailData(response.data as MajorDetailData)
         }
       } catch (error) {
-        console.error("加载专业详情失败:", error)
+        console.error("[useMajorDetail] failed to load major detail:", error)
       } finally {
         if (!cancelled) {
           setIsLoading(false)

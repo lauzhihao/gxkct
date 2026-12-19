@@ -33,6 +33,111 @@ import type { PermissionAction } from "@/shared/permissions/types"
 const CREATE_TEACHING_TASK_ACTION: PermissionAction = "college.qa.create"
 const MANAGE_TEACHING_TASK_ACTION: PermissionAction = "college.qa.manage"
 
+function ChipPreviewList({
+  label,
+  items,
+  unit,
+  onShowAll,
+}: {
+  label: string
+  items: Array<string | undefined>
+  unit: string
+  onShowAll: () => void
+}) {
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground mb-2">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {items.length > 0 ? (
+          <>
+            {items.slice(0, 3).map((name, index) => (
+              <span
+                key={index}
+                className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
+              >
+                {name}
+              </span>
+            ))}
+            {items.length > 3 && (
+              <span
+                className="inline-flex items-center px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm cursor-pointer hover:bg-primary/10 transition-colors"
+                onClick={onShowAll}
+              >
+                等{items.length}{unit}
+              </span>
+            )}
+          </>
+        ) : (
+          <p className="font-medium text-muted-foreground">（未设置）</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SearchableListDialog({
+  open,
+  onOpenChange,
+  title,
+  countText,
+  placeholder,
+  filter,
+  onFilterChange,
+  items,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  countText: string
+  placeholder: string
+  filter: string
+  onFilterChange: (value: string) => void
+  items: string[]
+}) {
+  const normalizedFilter = filter.toLowerCase()
+  const filteredItems = items.filter((item) => item.toLowerCase().includes(normalizedFilter))
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        onOpenChange(nextOpen)
+        if (!nextOpen) onFilterChange("")
+      }}
+    >
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{countText}</DialogDescription>
+        </DialogHeader>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder={placeholder}
+            value={filter}
+            onChange={(e) => onFilterChange(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <ScrollArea className="max-h-80">
+          <div className="flex flex-wrap gap-2 p-1">
+            {filteredItems.map((name, index) => (
+              <span
+                key={index}
+                className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
+              >
+                {name}
+              </span>
+            ))}
+            {filteredItems.length === 0 && (
+              <p className="text-sm text-muted-foreground py-4 w-full text-center">无匹配结果</p>
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 interface TeachingTaskEvaluationProps {
   task: TeachingSupervisoryTask
   onBack: () => void
@@ -92,7 +197,7 @@ export function TeachingTaskEvaluation({ task: initialTask, onBack, onEdit, onCo
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("加载任务数据失败:", error)
+          console.error("[TeachingTaskEvaluation] failed to load task data:", error)
           // 加载失败时使用传入的数据
           setTask(initialTask)
           setCriteria(initialTask.evaluationCriteria || null)
@@ -360,33 +465,12 @@ export function TeachingTaskEvaluation({ task: initialTask, onBack, onEdit, onCo
 
             {/* Row 3: 发布范围 + 教师自评 */}
             <div className="grid grid-cols-2 gap-6">
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">发布范围</p>
-                <div className="flex flex-wrap gap-2">
-                  {task.publishNodes && task.publishNodes.length > 0 ? (
-                    <>
-                      {task.publishNodes.slice(0, 3).map((node, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                        >
-                          {node.nodeName}
-                        </span>
-                      ))}
-                      {task.publishNodes.length > 3 && (
-                        <span
-                          className="inline-flex items-center px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm cursor-pointer hover:bg-primary/10 transition-colors"
-                          onClick={() => setIsPublishNodesDialogOpen(true)}
-                        >
-                          等{task.publishNodes.length}个
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <p className="font-medium text-muted-foreground">（未设置）</p>
-                  )}
-                </div>
-              </div>
+              <ChipPreviewList
+                label="发布范围"
+                items={(task.publishNodes ?? []).map((node) => node.nodeName)}
+                unit="个"
+                onShowAll={() => setIsPublishNodesDialogOpen(true)}
+              />
               <div>
                 <p className="text-sm text-muted-foreground mb-2">教师自评</p>
                 <p className="font-medium" style={{ fontFamily: "'Source Han Sans CN', 'Source Han Sans', sans-serif", fontWeight: 700 }}>
@@ -397,60 +481,18 @@ export function TeachingTaskEvaluation({ task: initialTask, onBack, onEdit, onCo
 
             {/* Row 4: 专业评委 + 院校评委 */}
             <div className="grid grid-cols-2 gap-6">
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">专业评委</p>
-                <div className="flex flex-wrap gap-2">
-                  {task.juryMembers && task.juryMembers.length > 0 ? (
-                    <>
-                      {task.juryMembers.slice(0, 3).map((member, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                        >
-                          {member.name}
-                        </span>
-                      ))}
-                      {task.juryMembers.length > 3 && (
-                        <span
-                          className="inline-flex items-center px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm cursor-pointer hover:bg-primary/10 transition-colors"
-                          onClick={() => setIsJuryMembersDialogOpen(true)}
-                        >
-                          等{task.juryMembers.length}人
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <p className="font-medium text-muted-foreground">（未设置）</p>
-                  )}
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground mb-2">院校评委</p>
-                <div className="flex flex-wrap gap-2">
-                  {task.collegeJuryMembers && task.collegeJuryMembers.length > 0 ? (
-                    <>
-                      {task.collegeJuryMembers.slice(0, 3).map((member, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                        >
-                          {member.name}
-                        </span>
-                      ))}
-                      {task.collegeJuryMembers.length > 3 && (
-                        <span
-                          className="inline-flex items-center px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm cursor-pointer hover:bg-primary/10 transition-colors"
-                          onClick={() => setIsCollegeJuryMembersDialogOpen(true)}
-                        >
-                          等{task.collegeJuryMembers.length}人
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <p className="font-medium text-muted-foreground">（未设置）</p>
-                  )}
-                </div>
-              </div>
+              <ChipPreviewList
+                label="专业评委"
+                items={(task.juryMembers ?? []).map((member) => member.name)}
+                unit="人"
+                onShowAll={() => setIsJuryMembersDialogOpen(true)}
+              />
+              <ChipPreviewList
+                label="院校评委"
+                items={(task.collegeJuryMembers ?? []).map((member) => member.name)}
+                unit="人"
+                onShowAll={() => setIsCollegeJuryMembersDialogOpen(true)}
+              />
             </div>
           </div>
         </div>
@@ -513,47 +555,29 @@ export function TeachingTaskEvaluation({ task: initialTask, onBack, onEdit, onCo
                             {/* 等级卡片头部 - 根据指标类型显示不同字段 */}
                             <div className="p-3 border-b border-border flex items-start justify-between gap-2">
                               <div className="flex-1">
-                                {item.type === "business" ? (
-                                  // 业务指标：显示等级和系数（12列布局，各占6列）
-                                  <div className="grid grid-cols-12 gap-2">
-                                    <div className="col-span-6 flex items-center justify-center">
-                                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
-                                        {/* 调整等级字号到1.5倍后再增加1.2倍（text-lg -> text-2xl -> text-3xl），字重设置为400 */}
-                                        <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
-                                      </div>
-                                    </div>
-                                    <div className="col-span-6 flex flex-col items-center justify-center gap-1">
-                                      <p className="text-xs text-muted-foreground">系数</p>
-                                      {/* 调整系数字号到1.5倍后再增加1.2倍（text-sm -> text-base -> text-lg），字重设置为400 */}
-                                      <p className="text-lg font-normal text-foreground">{formatCoefficient(level.coefficient)}</p>
+                                <div className="grid grid-cols-12 gap-2">
+                                  <div className={item.type === "business" ? "col-span-6 flex items-center justify-center" : "col-span-3 flex items-center justify-center"}>
+                                    <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
+                                      <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
                                     </div>
                                   </div>
-                                ) : (
-                                  // 系统指标：显示等级、系数、运算符、阈值（12列布局，各占3列）
-                                  <div className="grid grid-cols-12 gap-2">
-                                    <div className="col-span-3 flex items-center justify-center">
-                                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
-                                        {/* 调整等级字号到1.5倍后再增加1.2倍（text-lg -> text-2xl -> text-3xl），字重设置为400 */}
-                                        <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
-                                      </div>
-                                    </div>
-                                    <div className="col-span-3 flex flex-col items-center justify-center gap-1">
-                                      <p className="text-xs text-muted-foreground">系数</p>
-                                      {/* 调整系数字号到1.5倍后再增加1.2倍（text-sm -> text-base -> text-lg），字重设置为400 */}
-                                      <p className="text-lg font-normal text-foreground">{formatCoefficient(level.coefficient)}</p>
-                                    </div>
-                                    <div className="col-span-3 flex flex-col items-center justify-center gap-1">
-                                      <p className="text-xs text-muted-foreground">运算符</p>
-                                      {/* 调整运算符字号到1.5倍后再增加1.2倍（text-sm -> text-base -> text-lg），字重设置为400 */}
-                                      <p className="text-lg font-normal text-foreground">{level.condition?.operator || "-"}</p>
-                                    </div>
-                                    <div className="col-span-3 flex flex-col items-center justify-center gap-1">
-                                      <p className="text-xs text-muted-foreground">阈值</p>
-                                      {/* 调整阈值字号到1.5倍后再增加1.2倍（text-sm -> text-base -> text-lg），字重设置为400 */}
-                                      <p className="text-lg font-normal text-foreground">{level.condition?.threshold || "-"}</p>
-                                    </div>
+                                  <div className={item.type === "business" ? "col-span-6 flex flex-col items-center justify-center gap-1" : "col-span-3 flex flex-col items-center justify-center gap-1"}>
+                                    <p className="text-xs text-muted-foreground">系数</p>
+                                    <p className="text-lg font-normal text-foreground">{formatCoefficient(level.coefficient)}</p>
                                   </div>
-                                )}
+                                  {item.type !== "business" && (
+                                    <>
+                                      <div className="col-span-3 flex flex-col items-center justify-center gap-1">
+                                        <p className="text-xs text-muted-foreground">运算符</p>
+                                        <p className="text-lg font-normal text-foreground">{level.condition?.operator || "-"}</p>
+                                      </div>
+                                      <div className="col-span-3 flex flex-col items-center justify-center gap-1">
+                                        <p className="text-xs text-muted-foreground">阈值</p>
+                                        <p className="text-lg font-normal text-foreground">{level.condition?.threshold || "-"}</p>
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
                               </div>
 
                             </div>
@@ -597,149 +621,36 @@ export function TeachingTaskEvaluation({ task: initialTask, onBack, onEdit, onCo
         </AlertDialog>
       )}
 
-      {/* 发布范围完整列表弹窗 */}
-      <Dialog
+      <SearchableListDialog
         open={isPublishNodesDialogOpen}
-        onOpenChange={(open) => {
-          setIsPublishNodesDialogOpen(open)
-          if (!open) setPublishNodesFilter("")
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>发布范围</DialogTitle>
-            <DialogDescription>
-              共 {task.publishNodes?.length || 0} 个课程
-            </DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="搜索课程名称..."
-              value={publishNodesFilter}
-              onChange={(e) => setPublishNodesFilter(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <ScrollArea className="max-h-80">
-            <div className="flex flex-wrap gap-2 p-1">
-              {task.publishNodes
-                ?.filter((node) =>
-                  node?.nodeName?.toLowerCase().includes(publishNodesFilter.toLowerCase())
-                )
-                .map((node, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                  >
-                    {node?.nodeName || "未命名"}
-                  </span>
-                ))}
-              {task.publishNodes?.filter((node) =>
-                node?.nodeName?.toLowerCase().includes(publishNodesFilter.toLowerCase())
-              ).length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 w-full text-center">无匹配结果</p>
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
-
-      {/* 专业评委完整列表弹窗 */}
-      <Dialog
+        onOpenChange={setIsPublishNodesDialogOpen}
+        title="发布范围"
+        countText={`共 ${task.publishNodes?.length || 0} 个课程`}
+        placeholder="搜索课程名称..."
+        filter={publishNodesFilter}
+        onFilterChange={setPublishNodesFilter}
+        items={(task.publishNodes ?? []).map((node) => node?.nodeName || "未命名")}
+      />
+      <SearchableListDialog
         open={isJuryMembersDialogOpen}
-        onOpenChange={(open) => {
-          setIsJuryMembersDialogOpen(open)
-          if (!open) setJuryMembersFilter("")
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>专业评委</DialogTitle>
-            <DialogDescription>
-              共 {task.juryMembers?.length || 0} 人
-            </DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="搜索成员姓名..."
-              value={juryMembersFilter}
-              onChange={(e) => setJuryMembersFilter(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <ScrollArea className="max-h-80">
-            <div className="flex flex-wrap gap-2 p-1">
-              {task.juryMembers
-                ?.filter((member) =>
-                  member.name.toLowerCase().includes(juryMembersFilter.toLowerCase())
-                )
-                .map((member, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                  >
-                    {member.name}
-                  </span>
-                ))}
-              {task.juryMembers?.filter((member) =>
-                member.name.toLowerCase().includes(juryMembersFilter.toLowerCase())
-              ).length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 w-full text-center">无匹配结果</p>
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
-
-      {/* 院校评委完整列表弹窗 */}
-      <Dialog
+        onOpenChange={setIsJuryMembersDialogOpen}
+        title="专业评委"
+        countText={`共 ${task.juryMembers?.length || 0} 人`}
+        placeholder="搜索成员姓名..."
+        filter={juryMembersFilter}
+        onFilterChange={setJuryMembersFilter}
+        items={(task.juryMembers ?? []).map((member) => member.name)}
+      />
+      <SearchableListDialog
         open={isCollegeJuryMembersDialogOpen}
-        onOpenChange={(open) => {
-          setIsCollegeJuryMembersDialogOpen(open)
-          if (!open) setCollegeJuryMembersFilter("")
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>院校评委</DialogTitle>
-            <DialogDescription>
-              共 {task.collegeJuryMembers?.length || 0} 人
-            </DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="搜索成员姓名..."
-              value={collegeJuryMembersFilter}
-              onChange={(e) => setCollegeJuryMembersFilter(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <ScrollArea className="max-h-80">
-            <div className="flex flex-wrap gap-2 p-1">
-              {task.collegeJuryMembers
-                ?.filter((member) =>
-                  member.name.toLowerCase().includes(collegeJuryMembersFilter.toLowerCase())
-                )
-                .map((member, index) => (
-                  <span
-                    key={index}
-                    className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                  >
-                    {member.name}
-                  </span>
-                ))}
-              {task.collegeJuryMembers?.filter((member) =>
-                member.name.toLowerCase().includes(collegeJuryMembersFilter.toLowerCase())
-              ).length === 0 && (
-                <p className="text-sm text-muted-foreground py-4 w-full text-center">无匹配结果</p>
-              )}
-            </div>
-          </ScrollArea>
-        </DialogContent>
-      </Dialog>
+        onOpenChange={setIsCollegeJuryMembersDialogOpen}
+        title="院校评委"
+        countText={`共 ${task.collegeJuryMembers?.length || 0} 人`}
+        placeholder="搜索成员姓名..."
+        filter={collegeJuryMembersFilter}
+        onFilterChange={setCollegeJuryMembersFilter}
+        items={(task.collegeJuryMembers ?? []).map((member) => member.name)}
+      />
     </div>
     </div>
   )

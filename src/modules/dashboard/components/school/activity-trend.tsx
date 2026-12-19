@@ -1,6 +1,13 @@
-import { ActivityBars } from "@/modules/dashboard/components/school/activity-bars"
+"use client"
+
+import dynamic from "next/dynamic"
 import { DEFINITIONS } from "@/modules/dashboard/labels"
 import type { ActivityMonth } from "@/modules/dashboard/types"
+
+const ActivityBars = dynamic(
+  () => import("@/modules/dashboard/components/school/activity-bars").then((m) => m.ActivityBars),
+  { ssr: false, loading: () => <div className="h-[116px] rounded-md bg-muted/30" /> },
+)
 
 interface ActivityTrendProps {
   months: ActivityMonth[]

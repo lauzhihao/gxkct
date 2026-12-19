@@ -1,21 +1,41 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
+import dynamic from "next/dynamic"
 import type { TreeNode, TreeNodeMenuItem } from "@/types"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs"
 import { Button } from "@/shared/components/ui/button"
 import { GraduationCap, Pencil, Trash2, BookOpen, ClipboardCheck, FolderOpen, Grid3x3, Info } from "lucide-react"
-import AddCourseForm from "@/components/add-course-form"
-import { AddMajorForm } from "@/modules/majors/components/forms/add-major-form"
 import { MajorBasicInfo } from "@/modules/majors/components/major/major-basic-info"
 import { Badge } from "@/shared/components/ui/badge"
 import { getMajorLevelText, useMajorDetail } from "@/modules/majors/hooks/use-major-detail"
-import { MajorMatrix } from "@/modules/majors/components/major/major-matrix"
 import { MajorCourses } from "@/modules/majors/components/major/major-courses"
-import { TeachingQualityStats } from "@/modules/majors/components/shared/teaching-quality-stats"
-import { CourseResources } from "@/modules/courses/components/course/resources/course-resources"
-import { QuickCreateCourseDialog } from "@/modules/majors/components/dialogs/quick-create-course-dialog"
 import { majorApiService } from "@/modules/majors/api"
+import { LoadingState } from "@/shared/components/ui/loading-state"
+
+const panelLoadingFallback = () => <LoadingState title="加载中..." />
+
+const AddCourseForm = dynamic(() => import("@/components/add-course-form"), { ssr: false, loading: panelLoadingFallback })
+const AddMajorForm = dynamic(
+  () => import("@/modules/majors/components/forms/add-major-form").then((m) => m.AddMajorForm),
+  { ssr: false, loading: panelLoadingFallback },
+)
+const MajorMatrix = dynamic(
+  () => import("@/modules/majors/components/major/major-matrix").then((m) => m.MajorMatrix),
+  { ssr: false, loading: panelLoadingFallback },
+)
+const TeachingQualityStats = dynamic(
+  () => import("@/modules/majors/components/shared/teaching-quality-stats").then((m) => m.TeachingQualityStats),
+  { ssr: false, loading: panelLoadingFallback },
+)
+const CourseResources = dynamic(
+  () => import("@/modules/courses/components/course/resources/course-resources").then((m) => m.CourseResources),
+  { ssr: false, loading: panelLoadingFallback },
+)
+const QuickCreateCourseDialog = dynamic(
+  () => import("@/modules/majors/components/dialogs/quick-create-course-dialog").then((m) => m.QuickCreateCourseDialog),
+  { ssr: false },
+)
 import {
   AlertDialog,
   AlertDialogAction,
@@ -241,7 +261,7 @@ export function MajorDetail(props: MajorDetailProps) {
       setIsDeleteDialogOpen(false)
       await onTreeRefresh?.()
     } catch (error) {
-      console.error("[MajorDetail] 删除专业失败:", error)
+      console.error("[MajorDetail] delete major failed:", error)
     } finally {
       setIsDeletingMajor(false)
     }
@@ -417,14 +437,16 @@ export function MajorDetail(props: MajorDetailProps) {
         </div>
       </div>
 
-      <QuickCreateCourseDialog
-        open={isQuickCreateCourseOpen}
-        onOpenChange={handleQuickCreateCourseOpenChange}
-        onSuccess={handleQuickCreateCourseSuccess}
-        majorId={node.id ?? node.nodeId ?? ""}
-        majorName={node.name ?? node.nodeName ?? ""}
-        departmentId={departmentId}
-      />
+      {isQuickCreateCourseOpen && (
+        <QuickCreateCourseDialog
+          open={isQuickCreateCourseOpen}
+          onOpenChange={handleQuickCreateCourseOpenChange}
+          onSuccess={handleQuickCreateCourseSuccess}
+          majorId={node.id ?? node.nodeId ?? ""}
+          majorName={node.name ?? node.nodeName ?? ""}
+          departmentId={departmentId}
+        />
+      )}
 
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

@@ -1,18 +1,15 @@
 "use client"
 
 import { useMemo, useState, type ReactNode } from "react"
+import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, CalendarDays, Info } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { getStoredAuthUser } from "@/lib/api/auth-config"
 import { usePermission } from "@/shared/hooks/use-permission"
 import { useSemesterStore } from "@/shared/stores/semester-store"
-import { DepartmentDashboard } from "@/modules/dashboard/components/department/department-dashboard"
 import { FocusSelect } from "@/modules/dashboard/components/focus-select"
-import { MajorDashboard } from "@/modules/dashboard/components/major/major-dashboard"
-import { SchoolDashboard } from "@/modules/dashboard/components/school/school-dashboard"
 import { LoadState } from "@/modules/dashboard/components/shared/load-state"
-import { TeacherDashboard } from "@/modules/dashboard/components/teacher/teacher-dashboard"
 import { TierSwitcher } from "@/modules/dashboard/components/tier-switcher"
 import { fetchTree } from "@/modules/dashboard/data/dashboard-api"
 import { buildOrgIndex, type OrgIndex } from "@/modules/dashboard/data/org-index"
@@ -20,6 +17,27 @@ import { resolveSemesterComparisons } from "@/modules/dashboard/data/semesters"
 import { useDashboardQuery } from "@/modules/dashboard/data/use-dashboard-query"
 import { resolveAllowedTiers, resolveOwnTier, resolveReturnPath } from "@/modules/dashboard/tiers"
 import type { DashboardTier } from "@/modules/dashboard/types"
+
+const tierLoadingFallback = () => (
+  <div className="py-10 text-center text-sm text-muted-foreground">正在加载看板...</div>
+)
+
+const SchoolDashboard = dynamic(
+  () => import("@/modules/dashboard/components/school/school-dashboard").then((m) => m.SchoolDashboard),
+  { ssr: false, loading: tierLoadingFallback },
+)
+const DepartmentDashboard = dynamic(
+  () => import("@/modules/dashboard/components/department/department-dashboard").then((m) => m.DepartmentDashboard),
+  { ssr: false, loading: tierLoadingFallback },
+)
+const MajorDashboard = dynamic(
+  () => import("@/modules/dashboard/components/major/major-dashboard").then((m) => m.MajorDashboard),
+  { ssr: false, loading: tierLoadingFallback },
+)
+const TeacherDashboard = dynamic(
+  () => import("@/modules/dashboard/components/teacher/teacher-dashboard").then((m) => m.TeacherDashboard),
+  { ssr: false, loading: tierLoadingFallback },
+)
 
 interface DashboardFocus {
   departmentId: string | null

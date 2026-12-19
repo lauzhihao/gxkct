@@ -79,12 +79,6 @@ interface ImportSummaryCounts {
   runningCourseCount: number
 }
 
-function getPanelNodeId(node: TreeNode): string {
-  if (node.id) return node.id
-  if (node.nodeId) return node.nodeId
-  throw new Error("组织节点缺少可用ID")
-}
-
 function getNodeKey(node: TreeNode): string {
   if (node.id) return node.id
   if (node.nodeId) return node.nodeId
@@ -188,12 +182,18 @@ function isCourseParentMatched(parentId: string, majorKey: string, major: TreeNo
   return false
 }
 
+const IMPORT_STATUS_LABELS: Record<ImportNodeStatus, string> = {
+  pending: "等待开始",
+  running: "正在导入",
+  completed: "导入完成",
+  failed: "导入失败",
+  warning: "导入异常",
+}
+
+const VALID_IMPORT_STATUSES = new Set<string>(Object.keys(IMPORT_STATUS_LABELS))
+
 function getImportStatusLabel(status: ImportNodeStatus): string {
-  if (status === "pending") return "等待开始"
-  if (status === "running") return "正在导入"
-  if (status === "completed") return "导入完成"
-  if (status === "failed") return "导入失败"
-  return "导入异常"
+  return IMPORT_STATUS_LABELS[status]
 }
 
 function buildImportResultMessage(result: ImportMajorTaskResult): string {
@@ -224,12 +224,7 @@ function buildCompletedImportSummary(counts: ImportSummaryCounts): string {
 }
 
 function isImportNodeStatus(value: unknown): value is ImportNodeStatus {
-  if (value === "pending") return true
-  if (value === "running") return true
-  if (value === "completed") return true
-  if (value === "failed") return true
-  if (value === "warning") return true
-  return false
+  return typeof value === "string" && VALID_IMPORT_STATUSES.has(value)
 }
 
 function readNonEmptyString(value: string | undefined, message: string): string {
@@ -307,33 +302,6 @@ function readImportNodeType(node: TreeNode): ImportMajorNodeType {
   throw new Error("只支持导入专业或课程节点")
 }
 
-function collectNodesWithMajorContext(treeData: TreeNode | null, selectedNodes: TreeNode[]): TreeNode[] {
-  const nodesByKey = new Map<string, TreeNode>()
-
-  selectedNodes.forEach((node) => {
-    if (node.nodeType === "course") {
-      if (!node.parentId) {
-        throw new Error("课程节点缺少所属专业ID")
-      }
-      if (!treeData) {
-        throw new Error("无法获取来源树数据，不能定位课程所属专业")
-      }
-
-      const parentMajor = findNodeByKey(treeData, node.parentId)
-      if (!parentMajor) {
-        throw new Error("无法定位课程所属专业")
-      }
-      if (parentMajor.nodeType !== "major") {
-        throw new Error("课程节点所属父级不是专业")
-      }
-      nodesByKey.set(getNodeKey(parentMajor), parentMajor)
-    }
-    nodesByKey.set(getNodeKey(node), node)
-  })
-
-  return Array.from(nodesByKey.values())
-}
-
 function findCourseParentMajor(treeData: TreeNode | null, courseNode: TreeNode): TreeNode {
   if (!courseNode.parentId) {
     throw new Error("课程节点缺少所属专业ID")
@@ -350,6 +318,20 @@ function findCourseParentMajor(treeData: TreeNode | null, courseNode: TreeNode):
     throw new Error("课程节点所属父级不是专业")
   }
   return parentMajor
+}
+
+function collectNodesWithMajorContext(treeData: TreeNode | null, selectedNodes: TreeNode[]): TreeNode[] {
+  const nodesByKey = new Map<string, TreeNode>()
+
+  selectedNodes.forEach((node) => {
+    if (node.nodeType === "course") {
+      const parentMajor = findCourseParentMajor(treeData, node)
+      nodesByKey.set(getNodeKey(parentMajor), parentMajor)
+    }
+    nodesByKey.set(getNodeKey(node), node)
+  })
+
+  return Array.from(nodesByKey.values())
 }
 
 function buildImportPayloadItem(treeData: TreeNode | null, node: TreeNode): ImportMajorStreamItemPayload {
@@ -468,7 +450,7 @@ export function ImportMajorDialog({ open, onOpenChange, treeData, currentDepartm
     const transferredMajorIds = transferredNodes
       .filter((node) => node.nodeType === "major")
       .map((node) => getNodeKey(node))
-    return [getPanelNodeId(targetTreeState.school), getPanelNodeId(targetTreeState.department), ...transferredMajorIds]
+    return [getNodeKey(targetTreeState.school), getNodeKey(targetTreeState.department), ...transferredMajorIds]
   }, [targetTreeState, transferredNodes])
 
   const targetTree = useMemo(() => {
@@ -778,47 +760,21 @@ export function ImportMajorDialog({ open, onOpenChange, treeData, currentDepartm
 
     const { status, reason } = progress
     const statusLabel = getImportStatusLabel(status)
-    const iconClassName = "h-4 w-4"
-    let iconElement: ReactElement
     const ariaLabel = reason ? `${statusLabel}：${reason}` : statusLabel
-
-    if (status === "pending") {
-      iconElement = (
-        <span className="text-muted-foreground">
-          <Clock className={iconClassName} />
-        </span>
-      )
-    } else if (status === "running") {
-      iconElement = (
-        <span className="text-primary">
-          <Loader2 className={`${iconClassName} animate-spin`} />
-        </span>
-      )
-    } else if (status === "completed") {
-      iconElement = (
-        <span className="text-emerald-600">
-          <CheckCircle2 className={iconClassName} />
-        </span>
-      )
-    } else if (status === "failed") {
-      iconElement = (
-        <span className="text-destructive">
-          <XCircle className={iconClassName} />
-        </span>
-      )
-    } else {
-      iconElement = (
-        <span className="text-amber-500">
-          <TriangleAlert className={iconClassName} />
-        </span>
-      )
+    const statusVisuals: Record<ImportNodeStatus, { className: string; icon: ReactElement }> = {
+      pending: { className: "text-muted-foreground", icon: <Clock className="h-4 w-4" /> },
+      running: { className: "text-primary", icon: <Loader2 className="h-4 w-4 animate-spin" /> },
+      completed: { className: "text-emerald-600", icon: <CheckCircle2 className="h-4 w-4" /> },
+      failed: { className: "text-destructive", icon: <XCircle className="h-4 w-4" /> },
+      warning: { className: "text-amber-500", icon: <TriangleAlert className="h-4 w-4" /> },
     }
+    const visual = statusVisuals[status]
 
     return (
       <Tooltip>
         <TooltipTrigger asChild>
           <span className="inline-flex h-6 w-6 items-center justify-center" aria-label={ariaLabel}>
-            {iconElement}
+            <span className={visual.className}>{visual.icon}</span>
           </span>
         </TooltipTrigger>
         <TooltipContent side="top" className="space-y-1">

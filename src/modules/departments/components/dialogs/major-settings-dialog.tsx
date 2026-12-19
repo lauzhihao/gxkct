@@ -142,7 +142,7 @@ export function MajorSettingsDialog({
         return String(parsed)
       }
     } catch (error) {
-      console.error("[MajorSettingsDialog] 当前学校ID解析失败:", error)
+      console.error("[MajorSettingsDialog] failed to resolve college id:", error)
     }
 
     return undefined
@@ -164,9 +164,10 @@ export function MajorSettingsDialog({
       setInitialMajorName(resolvedMajorName)
       setManagers(buildInitialManagers(major))
       setManagersTouched(false)
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         majorNameInputRef.current?.focus()
       }, 0)
+      return () => clearTimeout(focusTimer)
     } catch (error) {
       const message = error instanceof Error ? error.message : "专业数据无效"
       showError(message, "无法打开专业设置")
@@ -261,7 +262,7 @@ export function MajorSettingsDialog({
       onOpenChange(false)
     } catch (error) {
       const message = error instanceof Error ? error.message : "保存专业设置失败"
-      console.error("[MajorSettingsDialog] 保存专业设置失败:", error)
+      console.error("[MajorSettingsDialog] failed to save major settings:", error)
       showError(message, "保存失败")
     } finally {
       setIsSubmitting(false)
@@ -303,7 +304,7 @@ export function MajorSettingsDialog({
       onOpenChange(false)
     } catch (error) {
       const message = error instanceof Error ? error.message : "删除专业失败"
-      console.error("[MajorSettingsDialog] 删除专业失败:", error)
+      console.error("[MajorSettingsDialog] failed to delete major:", error)
       showError(message, "删除专业失败")
     } finally {
       setIsDeleting(false)

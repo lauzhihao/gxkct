@@ -17,5 +17,4 @@ export { AddMajorForm } from "./forms/add-major-form"
 export { QuickCreateCourseDialog } from "./dialogs/quick-create-course-dialog"
 
 // 共享组件
-export { CourseSelector } from "./shared/course-selector"
 export { TeachingQualityStats } from "./shared/teaching-quality-stats"

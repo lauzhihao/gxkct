@@ -40,7 +40,7 @@ test("shows set-current action for non-current READY semester", async () => {
   })), true)
 })
 
-test("hides set-current action for current or non-READY semester", async () => {
+test("shows set-current action for non-current semester regardless of status", async () => {
   const { canSetSemesterAsCurrent } = await loadSemesterUtils()
 
   assert.equal(canSetSemesterAsCurrent(createSemester({
@@ -51,10 +51,10 @@ test("hides set-current action for current or non-READY semester", async () => {
   assert.equal(canSetSemesterAsCurrent(createSemester({
     isCurrent: false,
     status: "INITING",
-  })), false)
+  })), true)
 })
 
-test("builds next AUTUMN semester draft from SPRING semester", async () => {
+test("builds next SPRING semester draft from SPRING semester", async () => {
   const { buildNextSemesterDraft } = await loadSemesterUtils()
 
   const draft = buildNextSemesterDraft(createSemester({
@@ -65,13 +65,13 @@ test("builds next AUTUMN semester draft from SPRING semester", async () => {
   }))
 
   assert.deepEqual(draft, {
-    schoolYear: "2024",
-    targetTermType: "AUTUMN",
-    name: "2024年秋季学期",
+    schoolYear: "2025",
+    targetTermType: "SPRING",
+    name: "2025学年第二学期",
   })
 })
 
-test("builds next SPRING semester draft from AUTUMN semester", async () => {
+test("builds next AUTUMN semester draft from AUTUMN semester", async () => {
   const { buildNextSemesterDraft } = await loadSemesterUtils()
 
   const draft = buildNextSemesterDraft(createSemester({
@@ -83,8 +83,8 @@ test("builds next SPRING semester draft from AUTUMN semester", async () => {
 
   assert.deepEqual(draft, {
     schoolYear: "2025",
-    targetTermType: "SPRING",
-    name: "2025年春季学期",
+    targetTermType: "AUTUMN",
+    name: "2025学年第一学期",
   })
 })
 
@@ -101,7 +101,7 @@ test("throws when term cannot be recognized", async () => {
   )
 })
 
-test("keeps academic year range when creating SPRING from AUTUMN semester", async () => {
+test("advances academic year range while preserving AUTUMN term", async () => {
   const { buildNextSemesterDraft } = await loadSemesterUtils()
 
   const draft = buildNextSemesterDraft(createSemester({
@@ -112,13 +112,13 @@ test("keeps academic year range when creating SPRING from AUTUMN semester", asyn
   }))
 
   assert.deepEqual(draft, {
-    schoolYear: "2024-2025",
-    targetTermType: "SPRING",
-    name: "2024-2025学年第二学期",
+    schoolYear: "2025-2026",
+    targetTermType: "AUTUMN",
+    name: "2025-2026学年第一学期",
   })
 })
 
-test("advances academic year range when creating AUTUMN from SPRING semester", async () => {
+test("advances academic year range while preserving SPRING term", async () => {
   const { buildNextSemesterDraft } = await loadSemesterUtils()
 
   const draft = buildNextSemesterDraft(createSemester({
@@ -130,8 +130,8 @@ test("advances academic year range when creating AUTUMN from SPRING semester", a
 
   assert.deepEqual(draft, {
     schoolYear: "2025-2026",
-    targetTermType: "AUTUMN",
-    name: "2025-2026学年第一学期",
+    targetTermType: "SPRING",
+    name: "2025-2026学年第二学期",
   })
 })
 
