@@ -22,17 +22,23 @@ import { createDemoGraph, DEMO_GRID_SIZE, type DemoMode, type DemoNodeData } fro
 import { graphDemoNodeTypes } from "./nodes"
 import { RainbowBezierEdge } from "./rainbow-bezier-edge"
 
+const graphDemoEdgeTypes = { rainbowBezier: RainbowBezierEdge }
+
 function GraphCanvasInner() {
   const [mode, setMode] = useState<DemoMode>("graph")
-  const initialGraph = useMemo(() => createDemoGraph(mode), [mode])
+  const initialGraph = useMemo(() => createDemoGraph("graph"), [])
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<DemoNodeData>>(initialGraph.nodes)
   const [edges, setEdges] = useEdgesState<Edge>(initialGraph.edges)
   const [lastResolveMs, setLastResolveMs] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const nodesRef = useRef<Node<DemoNodeData>[]>(initialGraph.nodes)
-  const edgeTypes = useMemo(() => ({ rainbowBezier: RainbowBezierEdge }), [])
+  const isInitialModeRef = useRef(true)
 
   useEffect(() => {
+    if (isInitialModeRef.current) {
+      isInitialModeRef.current = false
+      return
+    }
     const nextGraph = createDemoGraph(mode)
     setNodes(nextGraph.nodes)
     setEdges(nextGraph.edges)
@@ -92,7 +98,7 @@ function GraphCanvasInner() {
         nodes={nodes}
         edges={edges}
         nodeTypes={graphDemoNodeTypes as never}
-        edgeTypes={edgeTypes as never}
+        edgeTypes={graphDemoEdgeTypes as never}
         onNodesChange={onNodesChange}
         onNodeDragStop={handleNodeDragStop}
         onNodeClick={handleNodeClick}

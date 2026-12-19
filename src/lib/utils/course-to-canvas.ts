@@ -28,7 +28,7 @@ import {
   type CourseReportCardData,
   type ObjectiveSupportLabel,
 } from "@/components/canvas-elements/types"
-import { generateEdgeId } from "@/components/flow/utils/layout"
+import { generateEdgeId } from "@/components/flow/utils/edge-id"
 import { CANVAS_LAYOUT_POSITION_CONFIG } from "@/components/flow/utils/canvas-layout"
 import { getCourseType, getCourseNature } from "@/shared/utils/data-transform"
 import { getKsaReferenceId } from "@/shared/utils/ksa"
@@ -1704,16 +1704,6 @@ export function convertCourseToCanvasComplete(
       }
     }
   }
-
-  // 调试日志已移除，可通过上层注入或环境开关启用
-  // 原始统计信息：
-  // - 转换耗时：convertDurationMs
-  // - 元素数：elements.length
-  // - 连线数：edges.length
-  // - 教学目标数：courseGoals?.reduce((sum, goal) => sum + (goal.children?.length || 0), 0) || 0
-  // - 章节数：course?.courseMatrixVOS?.length || 0
-  // - 课点数：pointksa?.points?.length || 0
-  // - KSA 数：pointksa?.ksas?.length || 0
 
   return {
     elements,

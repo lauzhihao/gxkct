@@ -1,20 +1,58 @@
 "use client"
 
 import { memo, useMemo } from "react"
+import dynamic from "next/dynamic"
 import type { Node } from "@xyflow/react"
 import { FlowNodeType } from "../flow/utils/types"
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet"
-import { AddCourseForm } from "../add-course-form"
-import { CanvasCoursePointEditor } from "../canvas-course-point-editor"
-import { CanvasKsaEditor } from "../canvas-ksa-editor"
-import { CanvasChapterEditor } from "../canvas-chapter-editor"
-import { CanvasObjectiveEditor } from "../canvas-objective-editor"
 import type { CanvasObjectiveGroup } from "../canvas-objective-editor"
-import { CanvasCourseMatrixEditor } from "../canvas-course-matrix-editor"
-import { CanvasProjectMatrixEditor } from "../canvas-project-matrix-editor"
-import { CanvasCourseReportPreview } from "../canvas-course-report-preview"
-import { CanvasSourceDocumentEditor } from "../canvas-source-document-editor"
-import { CanvasGraduationSupportEditor } from "../canvas-graduation-support-editor"
+
+const drawerLoadingFallback = () => (
+  <div className="flex h-full min-h-[160px] items-center justify-center text-sm text-muted-foreground">
+    加载中...
+  </div>
+)
+
+const AddCourseForm = dynamic(
+  () => import("../add-course-form").then((mod) => mod.AddCourseForm),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasCoursePointEditor = dynamic(
+  () => import("../canvas-course-point-editor").then((mod) => mod.CanvasCoursePointEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasKsaEditor = dynamic(
+  () => import("../canvas-ksa-editor").then((mod) => mod.CanvasKsaEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasChapterEditor = dynamic(
+  () => import("../canvas-chapter-editor").then((mod) => mod.CanvasChapterEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasObjectiveEditor = dynamic(
+  () => import("../canvas-objective-editor").then((mod) => mod.CanvasObjectiveEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasCourseMatrixEditor = dynamic(
+  () => import("../canvas-course-matrix-editor").then((mod) => mod.CanvasCourseMatrixEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasProjectMatrixEditor = dynamic(
+  () => import("../canvas-project-matrix-editor").then((mod) => mod.CanvasProjectMatrixEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasCourseReportPreview = dynamic(
+  () => import("../canvas-course-report-preview").then((mod) => mod.CanvasCourseReportPreview),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasSourceDocumentEditor = dynamic(
+  () => import("../canvas-source-document-editor").then((mod) => mod.CanvasSourceDocumentEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
+const CanvasGraduationSupportEditor = dynamic(
+  () => import("../canvas-graduation-support-editor").then((mod) => mod.CanvasGraduationSupportEditor),
+  { ssr: false, loading: drawerLoadingFallback }
+)
 import type {
   CoursePointCardData,
   KsaItemData,
@@ -487,34 +525,38 @@ export const CanvasDrawers = memo(function CanvasDrawers({
   )
 
   // 获取可用的课点列表（用于课程矩阵编辑器）
-  const availableCoursePoints = flowNodes
-    .filter(n => n.type === FlowNodeType.COURSE_POINT)
-    .map(n => {
-      const data = n.data as unknown as CoursePointCardData
-      return {
-        id: n.id,
-        name: data.name || data.content || "",
-        description: typeof data.description === 'string' ? data.description : undefined,
-        originalId: data.originalId,
-      }
-    })
+  const availableCoursePoints = useMemo(() => (
+    flowNodes
+      .filter(n => n.type === FlowNodeType.COURSE_POINT)
+      .map(n => {
+        const data = n.data as unknown as CoursePointCardData
+        return {
+          id: n.id,
+          name: data.name || data.content || "",
+          description: typeof data.description === 'string' ? data.description : undefined,
+          originalId: data.originalId,
+        }
+      })
+  ), [flowNodes])
 
   // 获取可用的KSA列表（用于项目矩阵编辑器）
-  const availableKsaItems = flowNodes
-    .filter(n => n.type === FlowNodeType.KSA)
-    .map(n => {
-      const data = n.data as unknown as KsaItemData
-      return {
-        id: getKsaReferenceId(data) || String(data.id || n.id),
-        rawId: String(data.id || ""),
-        originalId: data.originalId,
-        name: data.content,
-        content: data.content,
-        category: data.category,
-        index: data.index,
-        description: data.content,
-      }
-    })
+  const availableKsaItems = useMemo(() => (
+    flowNodes
+      .filter(n => n.type === FlowNodeType.KSA)
+      .map(n => {
+        const data = n.data as unknown as KsaItemData
+        return {
+          id: getKsaReferenceId(data) || String(data.id || n.id),
+          rawId: String(data.id || ""),
+          originalId: data.originalId,
+          name: data.content,
+          content: data.content,
+          category: data.category,
+          index: data.index,
+          description: data.content,
+        }
+      })
+  ), [flowNodes])
 
   return (
     <>
@@ -527,7 +569,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           <SheetHeader className="px-6 pt-6 pb-4 border-b border-border">
             <SheetTitle>编辑课程信息</SheetTitle>
           </SheetHeader>
-          {editDialog.nodeType === FlowNodeType.COURSE_INFO && (
+          {editDialog.open && editDialog.nodeType === FlowNodeType.COURSE_INFO && (
             <div className="p-6">
               <AddCourseForm
                 majorId=""
@@ -587,14 +629,16 @@ export const CanvasDrawers = memo(function CanvasDrawers({
             <SheetTitle>课点管理</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
-            <CanvasCoursePointEditor
-              coursePoints={coursePointDrawer.coursePoints}
-              focusPointId={coursePointDrawer.focusPointId}
-              focusPointIndex={coursePointDrawer.focusPointIndex}
-              onSave={onCoursePointsSave}
-              onClose={onCoursePointDrawerClose}
-              isSaving={isSavingCoursePoints}
-            />
+            {coursePointDrawer.open && (
+              <CanvasCoursePointEditor
+                coursePoints={coursePointDrawer.coursePoints}
+                focusPointId={coursePointDrawer.focusPointId}
+                focusPointIndex={coursePointDrawer.focusPointIndex}
+                onSave={onCoursePointsSave}
+                onClose={onCoursePointDrawerClose}
+                isSaving={isSavingCoursePoints}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -613,12 +657,14 @@ export const CanvasDrawers = memo(function CanvasDrawers({
             <SheetTitle>KSA管理</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
-            <CanvasKsaEditor
-              ksaItems={ksaDrawer.ksaItems}
-              onSave={onKsaItemsSave}
-              onClose={onKsaDrawerClose}
-              isSaving={isSavingKsa}
-            />
+            {ksaDrawer.open && (
+              <CanvasKsaEditor
+                ksaItems={ksaDrawer.ksaItems}
+                onSave={onKsaItemsSave}
+                onClose={onKsaDrawerClose}
+                isSaving={isSavingKsa}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -637,12 +683,14 @@ export const CanvasDrawers = memo(function CanvasDrawers({
             <SheetTitle>编辑章节列表</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
-            <CanvasChapterEditor
-              chapters={chapterDrawer.chapters}
-              onSave={onChaptersSave}
-              onClose={onChapterDrawerClose}
-              isSaving={isSavingChapters}
-            />
+            {chapterDrawer.open && (
+              <CanvasChapterEditor
+                chapters={chapterDrawer.chapters}
+                onSave={onChaptersSave}
+                onClose={onChapterDrawerClose}
+                isSaving={isSavingChapters}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -661,15 +709,17 @@ export const CanvasDrawers = memo(function CanvasDrawers({
             <SheetTitle>编辑教学目标</SheetTitle>
           </SheetHeader>
           <div className="flex-1 min-h-0 overflow-hidden">
-            <CanvasObjectiveEditor
-              objectives={objectiveDrawerDisplayData.objectives}
-              objectiveGroups={objectiveDrawerDisplayData.objectiveGroups}
-              ungroupedObjectiveIds={objectiveDrawerDisplayData.ungroupedObjectiveIds}
-              supportWarnings={objectiveDrawerDisplayData.supportWarnings}
-              onSave={onObjectivesSave}
-              onClose={onObjectiveDrawerClose}
-              isSaving={isSavingObjectives}
-            />
+            {objectiveDrawer.open && (
+              <CanvasObjectiveEditor
+                objectives={objectiveDrawerDisplayData.objectives}
+                objectiveGroups={objectiveDrawerDisplayData.objectiveGroups}
+                ungroupedObjectiveIds={objectiveDrawerDisplayData.ungroupedObjectiveIds}
+                supportWarnings={objectiveDrawerDisplayData.supportWarnings}
+                onSave={onObjectivesSave}
+                onClose={onObjectiveDrawerClose}
+                isSaving={isSavingObjectives}
+              />
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -687,7 +737,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           <SheetHeader className="sr-only">
             <SheetTitle>编辑课程矩阵</SheetTitle>
           </SheetHeader>
-          {courseMatrixDrawer.matrixData && (
+          {courseMatrixDrawer.open && courseMatrixDrawer.matrixData && (
             <CanvasCourseMatrixEditor
               matrixData={courseMatrixDrawer.matrixData}
               availableCoursePoints={availableCoursePoints}
@@ -712,7 +762,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           <SheetHeader className="sr-only">
             <SheetTitle>编辑项目矩阵</SheetTitle>
           </SheetHeader>
-          {projectMatrixDrawer.matrixData && (
+          {projectMatrixDrawer.open && projectMatrixDrawer.matrixData && (
             <CanvasProjectMatrixEditor
               matrixData={projectMatrixDrawer.matrixData}
               availableKsaItems={availableKsaItems}
@@ -768,7 +818,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           <SheetHeader className="sr-only">
             <SheetTitle>编辑源文档</SheetTitle>
           </SheetHeader>
-          {sourceDocumentDrawer.document && (
+          {sourceDocumentDrawer.open && sourceDocumentDrawer.document && (
             <CanvasSourceDocumentEditor
               document={sourceDocumentDrawer.document}
               onSave={onSourceDocumentSave}
@@ -795,7 +845,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
             <SheetTitle>编辑专业矩阵</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
-            {graduationSupportDrawer.data && (
+            {graduationSupportDrawer.open && graduationSupportDrawer.data && (
               <CanvasGraduationSupportEditor
                 data={graduationSupportDrawer.data}
                 onSave={onGraduationSupportSave}

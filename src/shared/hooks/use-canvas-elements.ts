@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useMemo, useEffect } from "react"
+import { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import type { Node, Edge } from "@xyflow/react"
 import {
   CanvasElementData,
@@ -16,7 +16,7 @@ import {
 } from "@/components/canvas-elements/types"
 import { ElementPosition } from "@/components/canvas-elements/types"
 import { FlowNodeType } from "@/components/flow/utils/types"
-import { applyDagreLayout, generateEdgeId } from "@/components/flow/utils/layout"
+import { generateEdgeId } from "@/components/flow/utils/edge-id"
 import {
   CANVAS_LAYOUT_POSITION_CONFIG,
   HORIZONTAL_LAYOUT_GRID_SIZE,
@@ -985,6 +985,30 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
   const [specialComponents, setSpecialComponents] = useState<
     Record<string, { type: CanvasComponentType; data: CanvasComponentData }>
   >({})
+  const pendingEdgeTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+  const isMountedRef = useRef(true)
+
+  const clearPendingEdgeTimers = useCallback(() => {
+    const timerIds = pendingEdgeTimersRef.current
+    timerIds.forEach((timerId) => clearTimeout(timerId))
+    timerIds.clear()
+  }, [])
+
+  const scheduleEdgeTask = useCallback((task: () => void) => {
+    const timerId = setTimeout(() => {
+      pendingEdgeTimersRef.current.delete(timerId)
+      task()
+    }, 0)
+    pendingEdgeTimersRef.current.add(timerId)
+  }, [])
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+      clearPendingEdgeTimers()
+    }
+  }, [clearPendingEdgeTimers])
 
   // 生成唯一ID
   const generateId = useCallback(() => {
@@ -1321,11 +1345,12 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
 
   // 清空画布
   const clearCanvas = useCallback(() => {
+    clearPendingEdgeTimers()
     setElements([])
     setEdges([])
     setSelectedId(null)
     setSpecialComponents({})
-  }, [])
+  }, [clearPendingEdgeTimers])
 
   const clearSpecialComponents = useCallback(() => {
     setSpecialComponents({})
@@ -1629,21 +1654,25 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
       targetHandle: e.targetHandle,
     }))
 
-    // 应用 dagre 布局
-    const layoutedNodes = applyDagreLayout(nodes, flowEdges, {
-      direction: options?.direction || "TB",
-      nodeSep: options?.nodeSep || 60,
-      rankSep: options?.rankSep || 80,
-    })
+    // Dynamically load dagre layout engine only when LAYOUT action runs
+    void import("@/components/flow/utils/layout").then(({ applyDagreLayout }) => {
+      if (!isMountedRef.current) return
 
-    // 更新元素位置
-    setElements(prev => prev.map(el => {
-      const layoutedNode = layoutedNodes.find(n => n.id === el.id)
-      if (layoutedNode) {
-        return { ...el, position: layoutedNode.position }
-      }
-      return el
-    }))
+      const layoutedNodes = applyDagreLayout(nodes, flowEdges, {
+        direction: options?.direction || "TB",
+        nodeSep: options?.nodeSep || 60,
+        rankSep: options?.rankSep || 80,
+      })
+      const layoutedNodeById = new Map(layoutedNodes.map((n) => [n.id, n]))
+
+      setElements(prev => prev.map(el => {
+        const layoutedNode = layoutedNodeById.get(el.id)
+        if (layoutedNode) {
+          return { ...el, position: layoutedNode.position }
+        }
+        return el
+      }))
+    })
   }, [elements, edges])
 
   // ============ React Flow 转换 ============
@@ -1910,14 +1939,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               if (COURSE_INFO_TO_PANELS.includes(component)) {
                 const courseInfoNode = newElements.find(el => el.type === CanvasComponentType.COURSE_INFO)
                 if (courseInfoNode) {
-                  setTimeout(() => {
+                  scheduleEdgeTask(() => {
                     addEdge({
                       source: courseInfoNode.id,
                       target: elementId,
                       sourceHandle: "right",
                       targetHandle: "left",
                     })
-                  }, 0)
+                  })
                 }
               }
 
@@ -1925,14 +1954,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               if (component === CanvasComponentType.OBJECTIVE_PANEL) {
                 const graduationSupportNode = newElements.find(el => el.type === CanvasComponentType.GRADUATION_SUPPORT)
                 if (graduationSupportNode) {
-                  setTimeout(() => {
+                  scheduleEdgeTask(() => {
                     addEdge({
                       source: graduationSupportNode.id,
                       target: elementId,
                       sourceHandle: "right",
                       targetHandle: "left",
                     })
-                  }, 0)
+                  })
                 }
               }
 
@@ -1940,14 +1969,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               if (component === CanvasComponentType.CHAPTER_PANEL) {
                 const objectivePanelNode = newElements.find(el => el.type === CanvasComponentType.OBJECTIVE_PANEL)
                 if (objectivePanelNode) {
-                  setTimeout(() => {
+                  scheduleEdgeTask(() => {
                     addEdge({
                       source: objectivePanelNode.id,
                       target: elementId,
                       sourceHandle: "right",
                       targetHandle: "left",
                     })
-                  }, 0)
+                  })
                 }
               }
 
@@ -1955,14 +1984,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               if (component === CanvasComponentType.COURSE_POINT_PANEL) {
                 const chapterPanelNode = newElements.find(el => el.type === CanvasComponentType.CHAPTER_PANEL)
                 if (chapterPanelNode) {
-                  setTimeout(() => {
+                  scheduleEdgeTask(() => {
                     addEdge({
                       source: chapterPanelNode.id,
                       target: elementId,
                       sourceHandle: "right",
                       targetHandle: "left",
                     })
-                  }, 0)
+                  })
                 }
               }
 
@@ -1970,14 +1999,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               if (component === CanvasComponentType.KSA_PANEL) {
                 const courseMatrixNode = newElements.find(el => el.type === CanvasComponentType.COURSE_MATRIX)
                 if (courseMatrixNode) {
-                  setTimeout(() => {
+                  scheduleEdgeTask(() => {
                     addEdge({
                       source: courseMatrixNode.id,
                       target: elementId,
                       sourceHandle: "right",
                       targetHandle: "left",
                     })
-                  }, 0)
+                  })
                 }
               }
 
@@ -2091,14 +2120,14 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
 
               // 创建与 KSA 面板的连线
               if (ksaPanel) {
-                setTimeout(() => {
+                scheduleEdgeTask(() => {
                   addEdge({
                     source: ksaPanel.id,
                     target: elementId,
                     sourceHandle: "right",
                     targetHandle: "left",
                   })
-                }, 0)
+                })
               }
 
               return [...prev, newElement]
@@ -2140,7 +2169,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
 
               // 与所有项目矩阵建立连线
               if (projectMatrices.length > 0) {
-                setTimeout(() => {
+                scheduleEdgeTask(() => {
                   projectMatrices.forEach(matrix => {
                     addEdge({
                       source: matrix.id,
@@ -2149,7 +2178,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                       targetHandle: "left",
                     })
                   })
-                }, 0)
+                })
               }
 
               const newElement: CanvasElementData = {
@@ -2179,7 +2208,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
               }
 
               // 课程矩阵与课点信息面板、KSA 面板建立连线
-              setTimeout(() => {
+              scheduleEdgeTask(() => {
                 const coursePointPanel = prev.find(el => el.type === CanvasComponentType.COURSE_POINT_PANEL)
                 if (coursePointPanel) {
                   addEdge({
@@ -2199,7 +2228,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                     targetHandle: "left",
                   })
                 }
-              }, 0)
+              })
 
               return [...prev, newElement]
             }
@@ -2232,7 +2261,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                 const startX = position.x + (courseInfoWidth - totalCardsWidth) / 2
 
                 // 创建连线
-                setTimeout(() => {
+                scheduleEdgeTask(() => {
                   for (const card of sourceDocCards) {
                     addEdge({
                       source: card.id,
@@ -2241,7 +2270,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                       targetHandle: "top",
                     })
                   }
-                }, 0)
+                })
 
                 // 返回更新后的数组（更新源文档卡片位置 + 添加新课程信息元素）
                 let cardIndex = 0
@@ -2535,7 +2564,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
 
               // 建立每个卡片与课程信息的连线
               if (courseInfo) {
-                setTimeout(() => {
+                scheduleEdgeTask(() => {
                   for (const doc of documents) {
                     addEdge({
                       source: doc.id,
@@ -2544,7 +2573,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
                       targetHandle: "top",
                     })
                   }
-                }, 0)
+                })
               }
 
               return [...filteredElements, ...cardElements]
@@ -2567,6 +2596,7 @@ export function useCanvasElements(layoutMode: CanvasLayoutMode = "horizontal") {
     addEdge,
     removeEdge,
     addEdges,
+    scheduleEdgeTask,
     applyLayout,
     calculatePositionByLayout,
     recalculateAllByLayout,
