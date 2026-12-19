@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import dynamic from "next/dynamic"
 import { Button } from "@/shared/components/ui/button"
 import { Archive, BookMarked, Plus, Search, FileText, User, X, Settings } from "lucide-react"
 import { LoadingState } from "@/shared/components/ui/loading-state"
@@ -13,8 +14,15 @@ import { api } from "@/lib/api"
 import { setCourseCacheBatch, type CourseCacheItem } from "@/shared/utils/course-cache"
 import { useSemesterStore } from "@/shared/stores/semester-store"
 import { useSemesterReadonly } from "@/shared/hooks/use-semester-readonly"
-import { CourseSettingsDialog } from "@/modules/majors/components/dialogs/course-settings-dialog"
-import { CourseRecycleDialog } from "@/modules/majors/components/dialogs/course-recycle-dialog"
+
+const CourseSettingsDialog = dynamic(
+  () => import("@/modules/majors/components/dialogs/course-settings-dialog").then((m) => m.CourseSettingsDialog),
+  { ssr: false },
+)
+const CourseRecycleDialog = dynamic(
+  () => import("@/modules/majors/components/dialogs/course-recycle-dialog").then((m) => m.CourseRecycleDialog),
+  { ssr: false },
+)
 
 const MANAGE_MAJOR_COURSE_ACTION: PermissionAction = "major.course.create"
 const MANAGE_MAJOR_COURSE_CONTEXT = { scope: "major" as const }
@@ -77,6 +85,7 @@ export function MajorCourses(props: MajorCoursesProps) {
 
   // 当节点变化时，直接调用接口获取课程列表（不通过 api.tree，避免影响左侧树）
   useEffect(() => {
+    let cancelled = false
     const fetchCourses = async () => {
       if (!node?.id) {
         setCourses([])
@@ -87,6 +96,7 @@ export function MajorCourses(props: MajorCoursesProps) {
       setIsLoading(true)
       try {
         const response = await api.tree.getMajorCourses(node.id, selectedSemesterId)
+        if (cancelled) return
         if (!response.data) {
           setCourses([])
           return
@@ -95,14 +105,20 @@ export function MajorCourses(props: MajorCoursesProps) {
         setCourses(response.data)
         setCourseCacheFromItems(response.data)
       } catch (error) {
-        console.error('[MajorCourses] 获取课程列表失败:', error)
+        if (cancelled) return
+        console.error("[MajorCourses] failed to fetch course list:", error)
         setCourses([])
       } finally {
-        setIsLoading(false)
+        if (!cancelled) {
+          setIsLoading(false)
+        }
       }
     }
 
     fetchCourses()
+    return () => {
+      cancelled = true
+    }
   }, [courseReloadKey, node?.id, refreshKey, selectedSemesterId, setCourseCacheFromItems])
 
   // 获取课程ID
@@ -200,50 +216,31 @@ export function MajorCourses(props: MajorCoursesProps) {
     onDeleteNode?.(`course_${courseId}`)
   }
 
-  // [MOD] 处理卡片容器的键盘交互（支持 Enter 和 Space 键触发选择）
-  const handleCourseCardKeyDown = (course: TreeNode, e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      if (settingsCourse !== null) return
-      if (onNodeSelect) {
-        onNodeSelect({
-          ...course,
-          id: getCourseId(course),
-          nodeId: `course_${getCourseId(course)}`,
-          name: getCourseName(course),
-          nodeName: getCourseName(course),
-          type: 'course',
-          nodeType: 'course',
-          manager: course.manager,
-          btnMenus: course.btnMenus,
-          coverMenus: course.coverMenus,
-          metadata: {
-            ...(course.metadata || {}),
-          },
-        })
-      }
-    }
+  const selectCourseNode = (course: TreeNode) => {
+    if (settingsCourse !== null || !onNodeSelect) return
+    const courseId = getCourseId(course)
+    const courseName = getCourseName(course)
+    onNodeSelect({
+      ...course,
+      id: courseId,
+      nodeId: `course_${courseId}`,
+      name: courseName,
+      nodeName: courseName,
+      type: "course",
+      nodeType: "course",
+      manager: course.manager,
+      btnMenus: course.btnMenus,
+      coverMenus: course.coverMenus,
+      metadata: {
+        ...(course.metadata || {}),
+      },
+    })
   }
 
-  // [MOD] 处理卡片容器的点击事件
-  const handleCourseCardClick = (course: TreeNode) => {
-    if (settingsCourse !== null) return
-    if (onNodeSelect) {
-      onNodeSelect({
-        ...course,
-        id: getCourseId(course),
-        nodeId: `course_${getCourseId(course)}`,
-        name: getCourseName(course),
-        nodeName: getCourseName(course),
-        type: 'course',
-        nodeType: 'course',
-        manager: course.manager,
-        btnMenus: course.btnMenus,
-        coverMenus: course.coverMenus,
-        metadata: {
-          ...(course.metadata || {}),
-        },
-      })
+  const handleCourseCardKeyDown = (course: TreeNode, e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault()
+      selectCourseNode(course)
     }
   }
 
@@ -325,7 +322,7 @@ export function MajorCourses(props: MajorCoursesProps) {
               role="button"
               tabIndex={0}
               data-interactive="true"
-              onClick={() => handleCourseCardClick(course)}
+              onClick={() => selectCourseNode(course)}
               onKeyDown={(e) => handleCourseCardKeyDown(course, e)}
               className={cn(
                 "relative flex flex-col p-5 rounded-xl border transition-all duration-200 min-h-[165px]",
@@ -432,16 +429,18 @@ export function MajorCourses(props: MajorCoursesProps) {
         />
       )}
 
-      <CourseSettingsDialog
-        open={settingsCourse !== null}
-        onOpenChange={handleCourseSettingsOpenChange}
-        course={settingsCourse}
-        majorName={getMajorName(node)}
-        departmentId={departmentId}
-        selectedSemesterId={selectedSemesterId}
-        onSaved={handleCourseSettingsSaved}
-        onDeleted={handleCourseSettingsDeleted}
-      />
+      {settingsCourse !== null && (
+        <CourseSettingsDialog
+          open
+          onOpenChange={handleCourseSettingsOpenChange}
+          course={settingsCourse}
+          majorName={getMajorName(node)}
+          departmentId={departmentId}
+          selectedSemesterId={selectedSemesterId}
+          onSaved={handleCourseSettingsSaved}
+          onDeleted={handleCourseSettingsDeleted}
+        />
+      )}
     </>
   )
 }

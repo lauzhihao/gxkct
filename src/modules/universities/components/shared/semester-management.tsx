@@ -48,12 +48,7 @@ interface DraftState extends SemesterBootstrapDraft {
 }
 
 function getCurrentSemesterItem(semesterList: SemesterBrief[]): SemesterBrief | null {
-  const currentSemester = semesterList.find((semester) => semester.isCurrent)
-  if (currentSemester) {
-    return currentSemester
-  }
-
-  return null
+  return semesterList.find((semester) => semester.isCurrent) ?? null
 }
 
 export function SemesterManagement({ collegeId, collegeName }: SemesterManagementProps) {
@@ -168,6 +163,8 @@ export function SemesterManagement({ collegeId, collegeName }: SemesterManagemen
     setDraft(null)
     setIsLoading(false)
     setIsSaving(false)
+    setIsPolling(false)
+    setPollCount(0)
     setPendingCurrentSemester(null)
     setSwitchingSemesterId(null)
     setPendingDeleteSemester(null)

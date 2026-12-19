@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect, useCallback } from "react"
+import dynamic from "next/dynamic"
 import { Card, CardContent } from "@/shared/components/ui/card"
 import { Badge } from "@/shared/components/ui/badge"
 import { Checkbox } from "@/shared/components/ui/checkbox"
@@ -14,7 +15,11 @@ import { useDepartmentMajorsPreferences } from "@/modules/departments/hooks/use-
 import { api } from "@/lib/api"
 import { removeMajorCache, syncMajorCacheForDepartment, type MajorCacheItem } from "@/shared/utils/major-cache"
 import { useSemesterStore } from "@/shared/stores/semester-store"
-import { MajorSettingsDialog } from "@/modules/departments/components/dialogs/major-settings-dialog"
+
+const MajorSettingsDialog = dynamic(
+  () => import("@/modules/departments/components/dialogs/major-settings-dialog").then((m) => m.MajorSettingsDialog),
+  { ssr: false },
+)
 
 interface StatisticsCardsProps {
   node: TreeNode
@@ -111,12 +116,14 @@ export function StatisticsCards({
 
   // 当节点为院系时，根据院系ID调用接口获取专业列表
   useEffect(() => {
+    let cancelled = false
     const fetchMajors = async () => {
       if (!isDepartment || !node.id) return
 
       setIsLoadingMajors(true)
       try {
         const response = await api.tree.getDepartmentMajors(node.id, selectedSemesterId)
+        if (cancelled) return
         if (!response.data) {
           setMajors([])
           return
@@ -125,14 +132,20 @@ export function StatisticsCards({
         setMajors(response.data)
         setMajorCacheFromItems(response.data, node.id, selectedSemesterId)
       } catch (error) {
-        console.error('[StatisticsCards] 获取专业列表失败:', error)
+        if (cancelled) return
+        console.error("[StatisticsCards] failed to fetch major list:", error)
         setMajors([])
       } finally {
-        setIsLoadingMajors(false)
+        if (!cancelled) {
+          setIsLoadingMajors(false)
+        }
       }
     }
 
     fetchMajors()
+    return () => {
+      cancelled = true
+    }
   }, [isDepartment, node.id, refreshKey, selectedSemesterId, setMajorCacheFromItems])
 
   // 获取专业ID
@@ -296,14 +309,7 @@ export function StatisticsCards({
 
         <div className={cn("grid gap-4", isDepartment && userCount > 0 ? "grid-cols-3" : isUniversity ? "grid-cols-3" : "grid-cols-2")}>
           {isUniversity && (
-            <Card
-              className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all"
-              // onClick={() => {
-              //   if (departments.length > 0 && onNodeSelect) {
-              //     onNodeSelect(departments[0])
-              //   }
-              // }}
-            >
+            <Card className="bg-card/50 backdrop-blur-sm border-border hover:border-primary/50 hover:shadow-lg transition-all">
               <CardContent className="p-4">
                 <div className="flex flex-col items-center justify-center gap-3">
                   <div className="text-3xl font-bold text-foreground">{departments.length}</div>
@@ -594,15 +600,15 @@ export function StatisticsCards({
           </div>
         )}
       </div>
-      {isDepartment && (
+      {isDepartment && settingsMajor !== null && (
         <MajorSettingsDialog
-          open={settingsMajor !== null}
+          open
           onOpenChange={handleMajorSettingsOpenChange}
           major={settingsMajor}
           departmentId={getDepartmentId(node)}
           departmentName={getDepartmentName(node)}
           selectedSemesterId={selectedSemesterId}
-          canDeleteMajor={settingsMajor !== null && hasMajorMenuPermission(settingsMajor, "majordel")}
+          canDeleteMajor={hasMajorMenuPermission(settingsMajor, "majordel")}
           onSaved={handleMajorSettingsSaved}
           onDeleted={handleMajorSettingsDeleted}
         />

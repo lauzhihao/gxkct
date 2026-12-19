@@ -13,7 +13,6 @@ import { useGraduationRequirements } from "@/modules/majors/hooks/use-graduation
 import { useToast } from "@/shared/hooks/use-toast"
 import { extractNumericId } from "@/shared/utils/utils"
 import { api } from "@/lib/api"
-import { TreeApi } from "@/lib/api/tree-api"
 import { majorApiService, type CreateMajorRequest } from "@/modules/majors/api"
 import type { IndicatorCourseSupport } from "@/modules/majors/types"
 import type {
@@ -22,11 +21,6 @@ import type {
 } from "@/modules/majors/types/components"
 import worksJsonData from "@/mock-data/works.json"
 
-// 创建 TreeApi 实例
-const treeApiInstance = new TreeApi()
-
-// 导入原始组件的UI部分 - 这里暂时保留原始渲染逻辑
-// 后续可以继续拆分为更小的展示组件
 import { AddMajorFormView } from "./AddMajorFormView"
 
 interface MajorDetailProfessionItem {
@@ -200,6 +194,25 @@ export function AddMajorFormContainer({
   const [basicInfoValidationAttempt, setBasicInfoValidationAttempt] = useState(0)
   const [basicInfoFocusField, setBasicInfoFocusField] = useState<MajorBasicInfoField | null>(null)
   const hasLoadedDetailRef = useRef(false)
+  const autoSaveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveStatusTimerRef.current) {
+        clearTimeout(autoSaveStatusTimerRef.current)
+      }
+    }
+  }, [])
+
+  const scheduleAutoSaveStatusReset = (setAutoSaveStatus: (status: "" | "saving" | "saved" | "failed") => void) => {
+    if (autoSaveStatusTimerRef.current) {
+      clearTimeout(autoSaveStatusTimerRef.current)
+    }
+    autoSaveStatusTimerRef.current = setTimeout(() => {
+      autoSaveStatusTimerRef.current = null
+      setAutoSaveStatus("")
+    }, 3000)
+  }
   const {
     setMajorCode,
     setMajorLevel,
@@ -383,14 +396,14 @@ export function AddMajorFormContainer({
 
         setIndicatorCourseSupports(supports)
       } catch (error) {
-        console.error("加载指标点课程支撑关系失败:", error)
+        console.error("[AddMajorForm] failed to load indicator course supports:", error)
       }
     }
 
     const loadMajorDetail = async () => {
       setIsLoadingDetail(true)
       try {
-        const response = await treeApiInstance.getMajorDetail(majorId)
+        const response = await api.tree.getMajorDetail(majorId)
         if (response.data) {
           const detailData = response.data as MajorDetailResponse
 
@@ -467,7 +480,7 @@ export function AddMajorFormContainer({
           loadIndicatorCourseSupportsFromApi(majorId, detailData.requiresVOS ?? [])
         }
       } catch (error) {
-        console.error("加载专业详情失败:", error)
+        console.error("[AddMajorForm] failed to load major detail:", error)
       } finally {
         setIsLoadingDetail(false)
       }
@@ -519,7 +532,7 @@ export function AddMajorFormContainer({
         formState.setIsLoading(false)
       } else {
         formState.setAutoSaveStatus("failed")
-        setTimeout(() => formState.setAutoSaveStatus(""), 3000)
+        scheduleAutoSaveStatusReset(formState.setAutoSaveStatus)
       }
       return
     }
@@ -529,54 +542,28 @@ export function AddMajorFormContainer({
 
     // 将 careerInfoList 转换为 professionsVOS 格式
     const professionsVOS = careerInfo.careerInfoList.map((careerInfoItem, index) => {
-      const profession = []
+      const profession: Array<{ id: number; level: number; code: string; name: string }> = []
+      const categoryNames = [
+        careerInfoItem.direction.category1,
+        careerInfoItem.direction.category2,
+        careerInfoItem.direction.category3,
+        careerInfoItem.direction.category4,
+      ]
+      let currentLevelItems: WorkCategory[] | undefined = worksData
 
-      if (careerInfoItem.direction.category1) {
-        const cat1 = worksData.find((item: WorkCategory) => item.label === careerInfoItem.direction.category1)
-        if (cat1) {
-          profession.push({
-            id: toInteger(cat1.value) ?? index * 1000 + 1,
-            level: 0,
-            code: cat1.value,
-            name: cat1.label,
-          })
-
-          if (careerInfoItem.direction.category2) {
-            const cat2 = cat1.children?.find((item: WorkCategory) => item.label === careerInfoItem.direction.category2)
-            if (cat2) {
-              profession.push({
-                id: toInteger(cat2.value.replace(/-/g, "")) ?? index * 1000 + 2,
-                level: 1,
-                code: cat2.value,
-                name: cat2.label,
-              })
-
-              if (careerInfoItem.direction.category3) {
-                const cat3 = cat2.children?.find((item: WorkCategory) => item.label === careerInfoItem.direction.category3)
-                if (cat3) {
-                  profession.push({
-                    id: toInteger(cat3.value.replace(/-/g, "")) ?? index * 1000 + 3,
-                    level: 2,
-                    code: cat3.value,
-                    name: cat3.label,
-                  })
-
-                  if (careerInfoItem.direction.category4) {
-                    const cat4 = cat3.children?.find((item: WorkCategory) => item.label === careerInfoItem.direction.category4)
-                    if (cat4) {
-                      profession.push({
-                        id: toInteger(cat4.value.replace(/-/g, "")) ?? index * 1000 + 4,
-                        level: 3,
-                        code: cat4.value,
-                        name: cat4.label,
-                      })
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
+      for (let level = 0; level < categoryNames.length; level += 1) {
+        const categoryName = categoryNames[level]
+        if (!categoryName || !currentLevelItems) break
+        const matched: WorkCategory | undefined = currentLevelItems.find((item: WorkCategory) => item.label === categoryName)
+        if (!matched) break
+        const normalizedCode = level === 0 ? matched.value : matched.value.replace(/-/g, "")
+        profession.push({
+          id: toInteger(normalizedCode) ?? index * 1000 + level + 1,
+          level,
+          code: matched.value,
+          name: matched.label,
+        })
+        currentLevelItems = matched.children
       }
 
       return {
@@ -735,7 +722,7 @@ export function AddMajorFormContainer({
           if (isAutoSave) {
             // 自动保存成功：更新状态，不退出编辑模式
             formState.setAutoSaveStatus("saved")
-            setTimeout(() => formState.setAutoSaveStatus(""), 3000)
+            scheduleAutoSaveStatusReset(formState.setAutoSaveStatus)
           } else {
             // 手动保存成功：显示 toast，退出编辑模式
             toast({
@@ -749,7 +736,7 @@ export function AddMajorFormContainer({
         } else {
           if (isAutoSave) {
             formState.setAutoSaveStatus("failed")
-            setTimeout(() => formState.setAutoSaveStatus(""), 3000)
+            scheduleAutoSaveStatusReset(formState.setAutoSaveStatus)
           } else {
             toast({
               variant: "destructive",
@@ -760,11 +747,11 @@ export function AddMajorFormContainer({
           }
         }
       } catch (error) {
-        console.error("更新专业失败:", error)
+        console.error("[AddMajorForm] failed to update major:", error)
         const errorMessage = error instanceof Error ? error.message : "更新专业信息失败，请重试"
         if (isAutoSave) {
           formState.setAutoSaveStatus("failed")
-          setTimeout(() => formState.setAutoSaveStatus(""), 3000)
+          scheduleAutoSaveStatusReset(formState.setAutoSaveStatus)
         } else {
           toast({
             variant: "destructive",

@@ -18,13 +18,30 @@ import { Label } from "@/shared/components/ui/label"
 import { Textarea } from "@/shared/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs"
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import type { DetailPanelProps } from "@/components/detail-panel/types"
 import { StatisticsCards } from "./shared/statistics-cards"
 import { Members } from "@/shared/components/members"
-import { TeachingQualityStats } from "@/modules/majors/components/shared/teaching-quality-stats"
-import { CourseResources } from "@/modules/courses/components/course/resources/course-resources"
-import { QuickCreateMajorDialog } from "@/modules/departments/components/shared/quick-create-major-dialog"
-import { ImportMajorDialog } from "@/modules/departments/components/shared/import-major-dialog"
+import { LoadingState } from "@/shared/components/ui/loading-state"
+
+const tabLoadingFallback = () => <LoadingState title="加载中..." />
+
+const TeachingQualityStats = dynamic(
+  () => import("@/modules/majors/components/shared/teaching-quality-stats").then((m) => m.TeachingQualityStats),
+  { ssr: false, loading: tabLoadingFallback },
+)
+const CourseResources = dynamic(
+  () => import("@/modules/courses/components/course/resources/course-resources").then((m) => m.CourseResources),
+  { ssr: false, loading: tabLoadingFallback },
+)
+const QuickCreateMajorDialog = dynamic(
+  () => import("@/modules/departments/components/shared/quick-create-major-dialog").then((m) => m.QuickCreateMajorDialog),
+  { ssr: false },
+)
+const ImportMajorDialog = dynamic(
+  () => import("@/modules/departments/components/shared/import-major-dialog").then((m) => m.ImportMajorDialog),
+  { ssr: false },
+)
 import { useActivePageTracker } from "@/shared/hooks/use-active-page-tracker"
 import { PermissionGate } from "@/shared/components/permission-gate"
 import { usePermission } from "@/shared/hooks/use-permission"
@@ -312,7 +329,7 @@ export function DepartmentDetail({
       </Dialog>
 
       {/* Quick Create Major Dialog */}
-      {node && (
+      {node && isQuickCreateMajorOpen && (
         <QuickCreateMajorDialog
           open={isQuickCreateMajorOpen}
           onOpenChange={setIsQuickCreateMajorOpen}
@@ -321,7 +338,7 @@ export function DepartmentDetail({
         />
       )}
 
-      {node && (
+      {node && isImportMajorOpen && (
         <ImportMajorDialog
           open={isImportMajorOpen}
           onOpenChange={setIsImportMajorOpen}

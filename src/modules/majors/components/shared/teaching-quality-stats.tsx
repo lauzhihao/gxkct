@@ -25,61 +25,46 @@ export function TeachingQualityStats({ node, nodeType, treeData }: TeachingQuali
   const [selectedTargetTask, setSelectedTargetTask] = useState<TaskTargetItem | null>(null)
   const selectedSemesterId = useSemesterStore((state) => state.selectedSemesterId)
 
-  // 从 node.nodeId 中提取数字部分（处理 "major_123" 格式）
-  const getMajorId = (): Long | null => {
-    if (nodeType !== "major") return null
-    const idMatch = node.nodeId?.match(/\d+/)
-    return idMatch ? (Number(idMatch[0]) as Long) : null
-  }
-
-  // 从 node.nodeId 中提取院系ID（处理 "dept_123" 格式）
-  const getDeptId = (): Long | null => {
-    if (nodeType !== "department") return null
+  // 从 node.nodeId 中提取数字部分（处理 "major_123" / "dept_123" 格式）
+  const extractTargetId = (): Long | null => {
     const idMatch = node.nodeId?.match(/\d+/)
     return idMatch ? (Number(idMatch[0]) as Long) : null
   }
 
   useEffect(() => {
+    let cancelled = false
     const fetchTasks = async () => {
       try {
         setIsLoading(true)
 
-        // 并行加载"派发到本层级"的任务（院系/专业本身作为执行主体）
-        const currentTargetId = nodeType === "major" ? getMajorId() : getDeptId()
+        const currentTargetId = extractTargetId()
         if (currentTargetId) {
           courseTeachingTasksApi
             .getTasksByTarget(nodeType as TaskTargetType, currentTargetId, selectedSemesterId)
-            .then((res) => setTargetTasks(res.data || []))
-            .catch(() => setTargetTasks([]))
+            .then((res) => {
+              if (!cancelled) setTargetTasks(res.data || [])
+            })
+            .catch(() => {
+              if (!cancelled) setTargetTasks([])
+            })
         } else {
           setTargetTasks([])
         }
 
+        if (!currentTargetId) {
+          console.warn(`[TeachingQualityStats] missing ${nodeType} id`)
+          setIsLoading(false)
+          return
+        }
+
         if (nodeType === "major") {
-          // 专业使用专业 API
-          const majorId = getMajorId()
-          if (!majorId) {
-            console.warn("无法找到 majorId")
-            setIsLoading(false)
-            return
-          }
-          const response = await api.teachingTasks.getTasksByMajorInSemester(majorId, selectedSemesterId)
-          if (response.data) {
-            setTasks(response.data)
-          } else {
-            setTasks([])
-          }
+          const response = await api.teachingTasks.getTasksByMajorInSemester(currentTargetId, selectedSemesterId)
+          if (cancelled) return
+          setTasks(response.data ?? [])
         } else if (nodeType === "department") {
-          // 院系使用院系 API
-          const deptId = getDeptId()
-          if (!deptId) {
-            console.warn("无法找到 deptId")
-            setIsLoading(false)
-            return
-          }
-          const response = await courseTeachingTasksApi.getTasksByDept(deptId, selectedSemesterId)
+          const response = await courseTeachingTasksApi.getTasksByDept(currentTargetId, selectedSemesterId)
+          if (cancelled) return
           if (response.data) {
-            // 转换为 TeachingSupervisoryTask 格式
             const mappedTasks: TeachingSupervisoryTask[] = response.data.map((task) => ({
               id: task.taskId,
               taskId: task.taskId,
@@ -99,14 +84,20 @@ export function TeachingQualityStats({ node, nodeType, treeData }: TeachingQuali
           }
         }
       } catch (error) {
-        console.error("获取教学督导任务失败:", error)
+        if (cancelled) return
+        console.error("[TeachingQualityStats] failed to fetch supervision tasks:", error)
         setTasks([])
       } finally {
-        setIsLoading(false)
+        if (!cancelled) {
+          setIsLoading(false)
+        }
       }
     }
 
     fetchTasks()
+    return () => {
+      cancelled = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [node.id, node.nodeId, node.parentId, selectedSemesterId, treeData, nodeType])
 
@@ -128,7 +119,7 @@ export function TeachingQualityStats({ node, nodeType, treeData }: TeachingQuali
     return colorMap[status] || "bg-gray-100 text-gray-800"
   }
 
-  const currentTargetId = nodeType === "major" ? getMajorId() : getDeptId()
+  const currentTargetId = extractTargetId()
 
   // 选中"派发到本层级"的任务后，直接进入该层级评价详情（不再下钻课程）
   if (selectedTargetTask && currentTargetId) {
@@ -156,35 +147,29 @@ export function TeachingQualityStats({ node, nodeType, treeData }: TeachingQuali
   }
 
   // 专业级别：选中任务后显示课程列表
-  if (selectedTask && nodeType === "major") {
-    const majorId = getMajorId()
-    if (majorId) {
-      return (
-        <CourseEvaluationList
-          task={selectedTask}
-          majorId={majorId}
-          majorName={node.nodeName || node.name}
-          semesterId={selectedSemesterId}
-          onBack={() => setSelectedTask(null)}
-        />
-      )
-    }
+  if (selectedTask && nodeType === "major" && currentTargetId) {
+    return (
+      <CourseEvaluationList
+        task={selectedTask}
+        majorId={currentTargetId}
+        majorName={node.nodeName || node.name}
+        semesterId={selectedSemesterId}
+        onBack={() => setSelectedTask(null)}
+      />
+    )
   }
 
   // 院系级别：选中任务后显示专业列表
-  if (selectedTask && nodeType === "department") {
-    const deptId = getDeptId()
-    if (deptId) {
-      return (
-        <MajorEvaluationList
-          task={selectedTask}
-          deptId={deptId}
-          deptName={node.nodeName || node.name}
-          semesterId={selectedSemesterId}
-          onBack={() => setSelectedTask(null)}
-        />
-      )
-    }
+  if (selectedTask && nodeType === "department" && currentTargetId) {
+    return (
+      <MajorEvaluationList
+        task={selectedTask}
+        deptId={currentTargetId}
+        deptName={node.nodeName || node.name}
+        semesterId={selectedSemesterId}
+        onBack={() => setSelectedTask(null)}
+      />
+    )
   }
 
   const targetLevelLabel = nodeType === "major" ? "专业级" : "院系级"

@@ -17,12 +17,18 @@ import { Label } from "@/shared/components/ui/label"
 import { Textarea } from "@/shared/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/components/ui/tabs"
 import { useEffect, useState } from "react"
+import dynamic from "next/dynamic"
 import { api } from "@/lib/api"
 import { useToast } from "@/shared/hooks/use-toast"
 import type { DetailPanelProps } from "@/components/detail-panel/types"
 import { StatisticsCards } from "@/modules/departments/components/shared/statistics-cards"
 import { Members } from "@/shared/components/members"
-import { TeachingQuality } from "@/modules/universities/components/shared/teaching-quality"
+import { LoadingState } from "@/shared/components/ui/loading-state"
+
+const TeachingQuality = dynamic(
+  () => import("@/modules/universities/components/shared/teaching-quality").then((m) => m.TeachingQuality),
+  { ssr: false, loading: () => <LoadingState variant="card" /> },
+)
 import { useActivePageTracker } from "@/shared/hooks/use-active-page-tracker"
 import { PermissionGate } from "@/shared/components/permission-gate"
 import { usePermission } from "@/shared/hooks/use-permission"
@@ -92,7 +98,7 @@ export function UniversityDetail({ node, onNodeSelect, onSetCurrentSchool, curre
 
       const refreshed = await Promise.resolve(onTreeRefresh?.())
       if (refreshed === false) {
-        console.warn("[UniversityDetail] 新增院系后刷新树数据失败")
+        console.warn("[UniversityDetail] tree refresh failed after creating department")
       }
     } catch (error) {
       toast({

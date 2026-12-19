@@ -140,7 +140,7 @@ export function CourseSettingsDialog({
         return String(parsed)
       }
     } catch (error) {
-      console.error("[CourseSettingsDialog] 当前学校ID解析失败:", error)
+      console.error("[CourseSettingsDialog] failed to resolve college id:", error)
     }
 
     return undefined
@@ -162,9 +162,10 @@ export function CourseSettingsDialog({
       setInitialCourseName(resolvedCourseName)
       setTeachers(buildInitialTeachers(course))
       setTeachersTouched(false)
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         courseNameInputRef.current?.focus()
       }, 0)
+      return () => clearTimeout(focusTimer)
     } catch (error) {
       const message = error instanceof Error ? error.message : "课程数据无效"
       showError(message, "无法打开课程设置")
@@ -260,7 +261,7 @@ export function CourseSettingsDialog({
       onOpenChange(false)
     } catch (error) {
       const message = error instanceof Error ? error.message : "保存课程设置失败"
-      console.error("[CourseSettingsDialog] 保存课程设置失败:", error)
+      console.error("[CourseSettingsDialog] failed to save course settings:", error)
       showError(message, "保存失败")
     } finally {
       setIsSubmitting(false)
@@ -302,7 +303,7 @@ export function CourseSettingsDialog({
       onOpenChange(false)
     } catch (error) {
       const message = error instanceof Error ? error.message : "删除课程失败"
-      console.error("[CourseSettingsDialog] 删除课程失败:", error)
+      console.error("[CourseSettingsDialog] failed to delete course:", error)
       showError(message, "删除课程失败")
     } finally {
       setIsDeleting(false)

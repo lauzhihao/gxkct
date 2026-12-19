@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { LoadingState } from "@/shared/components/ui/loading-state"
 import { Spinner } from "@/shared/components/ui/spinner"
 import { useState, useEffect, useRef, useCallback } from "react"
+import dynamic from "next/dynamic"
 import type {
   TeachingSupervisoryTask,
   EvaluationCriterion,
@@ -17,6 +18,17 @@ import type {
   TaskEvaluationCriteria,
   TaskTargetType,
 } from "@/types"
+import { api } from "@/lib/api"
+import { cn } from "@/shared/utils/utils"
+
+const UniversalTreeSelector = dynamic(
+  () => import("@/shared/components/universal-tree-selector").then((m) => m.UniversalTreeSelector),
+  { ssr: false },
+)
+const MemberSelector = dynamic(
+  () => import("@/shared/components/member-selector").then((m) => m.MemberSelector),
+  { ssr: false },
+)
 
 // 任务层级选项（单任务单层级）：决定发布范围可勾选的节点粒度
 const TARGET_TYPE_OPTIONS: { value: TaskTargetType; label: string }[] = [
@@ -31,10 +43,157 @@ const TARGET_TYPE_LABEL: Record<TaskTargetType, string> = {
   major: "专业",
   course: "课程",
 }
-import { api } from "@/lib/api"
-import { cn } from "@/shared/utils/utils"
-import { UniversalTreeSelector } from "@/shared/components/universal-tree-selector"
-import { MemberSelector } from "@/shared/components/member-selector"
+
+type AutoSaveStatus = "" | "saving" | "saved" | "failed"
+type JuryMember = NonNullable<TeachingSupervisoryTask["juryMembers"]>[number]
+
+function normalizeTaskFields(task: TeachingSupervisoryTask, includeTargetType = true): TeachingSupervisoryTask {
+  return {
+    ...task,
+    description: normalizeEscapedNewlines(task.description),
+    scoringType: task.scoringType || "percentage",
+    ...(includeTargetType ? { targetType: task.targetType || "course" } : {}),
+    teacherSelfEvaluation: task.teacherSelfEvaluation ?? true,
+    juryMembers: task.juryMembers || [],
+    collegeJuryMembers: task.collegeJuryMembers || [],
+  }
+}
+
+function SaveCancelActions({
+  onCancel,
+  onSubmit,
+  isSaving,
+  isLoading,
+  autoSaveStatus,
+}: {
+  onCancel: () => void
+  onSubmit: () => void
+  isSaving: boolean
+  isLoading: boolean
+  autoSaveStatus: AutoSaveStatus
+}) {
+  const disabled = isSaving || isLoading || autoSaveStatus === "saving" || autoSaveStatus === "saved"
+  return (
+    <>
+      <Button variant="outline" onClick={onCancel} className="gap-2 bg-transparent" disabled={disabled}>
+        <X className="w-4 h-4" />
+        取消
+      </Button>
+      <Button
+        onClick={onSubmit}
+        className="gap-2"
+        disabled={disabled}
+        variant={autoSaveStatus === "failed" ? "destructive" : "default"}
+      >
+        {isSaving ? (
+          <>
+            <Spinner className="w-4 h-4" />
+            保存中
+          </>
+        ) : autoSaveStatus === "saving" ? (
+          <>
+            <Spinner className="w-4 h-4" />
+            自动保存中
+          </>
+        ) : autoSaveStatus === "saved" ? (
+          <>
+            <Check className="w-4 h-4" />
+            已保存
+          </>
+        ) : autoSaveStatus === "failed" ? (
+          <>
+            <X className="w-4 h-4" />
+            保存失败
+          </>
+        ) : (
+          <>
+            <Check className="w-4 h-4" />
+            保存
+          </>
+        )}
+      </Button>
+    </>
+  )
+}
+
+function JuryMemberField({
+  label,
+  members,
+  onOpen,
+  onRemove,
+  onClear,
+}: {
+  label: string
+  members: JuryMember[]
+  onOpen: () => void
+  onRemove: (id: JuryMember["id"]) => void
+  onClear: () => void
+}) {
+  return (
+    <div className="space-y-2">
+      <Label>{label}</Label>
+      <div
+        className="min-h-10 rounded-md bg-background px-3 py-2 flex items-center gap-2 border border-gray-300 cursor-pointer"
+        onClick={onOpen}
+      >
+        <div className="flex items-center flex-wrap gap-2 flex-1">
+          {members.length > 0 ? (
+            <>
+              {members.slice(0, 3).map((member) => (
+                <div
+                  key={member.id}
+                  className="inline-flex items-center gap-1 px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
+                >
+                  <span>{member.name}</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onRemove(member.id)
+                    }}
+                    className="ml-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+              {members.length > 3 && (
+                <div className="inline-flex items-center gap-1 px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm">
+                  <span className="whitespace-nowrap">等{members.length}人</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onClear()
+                    }}
+                    className="ml-1 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <span className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm">
+              暂未设置
+            </span>
+          )}
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-8 w-8 p-0 flex-shrink-0 text-primary hover:text-white hover:bg-primary"
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpen()
+          }}
+        >
+          <Plus className="w-4 h-4" />
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 type TeachingTaskSubmitHandler = (
   task: TeachingSupervisoryTask,
@@ -56,15 +215,7 @@ function normalizeEscapedNewlines(value?: string | null): string {
 }
 
 export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAutoSave, isLoading = false }: TeachingTaskFormPageProps) {
-  const [formData, setFormData] = useState<TeachingSupervisoryTask>({
-    ...initialTask,
-    description: normalizeEscapedNewlines(initialTask.description),
-    scoringType: initialTask.scoringType || "percentage",
-    targetType: initialTask.targetType || "course",
-    teacherSelfEvaluation: initialTask.teacherSelfEvaluation ?? true,
-    juryMembers: initialTask.juryMembers || [],
-    collegeJuryMembers: initialTask.collegeJuryMembers || [],
-  })
+  const [formData, setFormData] = useState<TeachingSupervisoryTask>(() => normalizeTaskFields(initialTask))
   const [criteria, setCriteria] = useState<EvaluationCriterion[]>([
     {
       id: Date.now(),
@@ -77,10 +228,29 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
   ])
   const [isSaving, setIsSaving] = useState(false)
   const [isDataLoading, setIsDataLoading] = useState(typeof initialTask.id === "number")
-  const [autoSaveStatus, setAutoSaveStatus] = useState<"" | "saving" | "saved" | "failed">("")
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("")
+  const autoSaveStatusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [isPublishSelectorOpen, setIsPublishSelectorOpen] = useState(false)
   const [isMemberSelectorOpen, setIsMemberSelectorOpen] = useState(false)
   const [isCollegeMemberSelectorOpen, setIsCollegeMemberSelectorOpen] = useState(false)
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveStatusTimerRef.current) {
+        clearTimeout(autoSaveStatusTimerRef.current)
+      }
+    }
+  }, [])
+
+  const scheduleAutoSaveStatusReset = useCallback(() => {
+    if (autoSaveStatusTimerRef.current) {
+      clearTimeout(autoSaveStatusTimerRef.current)
+    }
+    autoSaveStatusTimerRef.current = setTimeout(() => {
+      autoSaveStatusTimerRef.current = null
+      setAutoSaveStatus("")
+    }, 3000)
+  }, [])
 
   // 表单字段 ref，用于校验失败时聚焦
   const startDateRef = useRef<HTMLInputElement>(null)
@@ -110,18 +280,9 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
   useEffect(() => {
     const copiedData = (window as any).__copiedTaskData
     if (copiedData) {
-      console.log("检测到复制的数据:", copiedData)
-      setFormData({
-        ...copiedData.task,
-        description: normalizeEscapedNewlines(copiedData.task?.description),
-        scoringType: copiedData.task?.scoringType || "percentage",
-        targetType: copiedData.task?.targetType || "course",
-        teacherSelfEvaluation: copiedData.task?.teacherSelfEvaluation ?? true,
-        juryMembers: copiedData.task?.juryMembers || [],
-        collegeJuryMembers: copiedData.task?.collegeJuryMembers || [],
-      })
+      console.log("[TeachingTaskFormPage] detected copied task data:", copiedData)
+      setFormData(normalizeTaskFields(copiedData.task || {}))
       setCriteria(normalizeCriteriaOrder(copiedData.criteria || copiedData.standards || []))
-      // 清除临时数据
       delete (window as any).__copiedTaskData
     }
   }, [normalizeCriteriaOrder])
@@ -160,17 +321,8 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
           includeCriteria: true,
         })
         if (!cancelled && response.data) {
-          // 更新表单数据
           const taskData = response.data
-          setFormData({
-            ...taskData,
-            description: normalizeEscapedNewlines(taskData.description),
-            scoringType: taskData.scoringType || "percentage",
-            teacherSelfEvaluation: taskData.teacherSelfEvaluation ?? true,
-            juryMembers: taskData.juryMembers || [],
-            collegeJuryMembers: taskData.collegeJuryMembers || [],
-          })
-          // 更新评价标准
+          setFormData(normalizeTaskFields(taskData, false))
           const fetchedItems = taskData.evaluationCriteria?.items || []
           setCriteria(
             fetchedItems.length ? normalizeCriteriaOrder(normalizeCriteriaItems(fetchedItems)) : [],
@@ -178,7 +330,7 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
         }
       } catch (error) {
         if (!cancelled) {
-          console.error("加载任务数据失败:", error)
+          console.error("[TeachingTaskFormPage] failed to load task data:", error)
           // 加载失败时使用传入的数据
           const itemsFromProps = initialTask.evaluationCriteria?.items
           if (itemsFromProps && itemsFromProps.length > 0) {
@@ -254,17 +406,16 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
         }
 
         setAutoSaveStatus("saved")
-        // 3秒后清除提示信息
-        setTimeout(() => setAutoSaveStatus(""), 3000)
+        scheduleAutoSaveStatusReset()
       } catch (error) {
-        console.error("自动保存失败:", error)
+        console.error("[TeachingTaskFormPage] auto-save failed:", error)
         setAutoSaveStatus("failed")
-        setTimeout(() => setAutoSaveStatus(""), 3000)
+        scheduleAutoSaveStatusReset()
       }
-    }, 30000) // 每30秒执行一次
+    }, 30000)
 
     return () => clearInterval(autoSaveInterval)
-  }, [initialTask.id, initialTask.universityId, formData, criteria, onAutoSave, isPublishSelectorOpen, isMemberSelectorOpen, isCollegeMemberSelectorOpen, isDataLoading, buildEvaluationCriteriaPayload])
+  }, [initialTask.id, initialTask.universityId, formData, criteria, onAutoSave, isPublishSelectorOpen, isMemberSelectorOpen, isCollegeMemberSelectorOpen, isDataLoading, buildEvaluationCriteriaPayload, scheduleAutoSaveStatusReset])
 
   const handleAddCriterion = () => {
     const newCriterion: EvaluationCriterion = {
@@ -452,7 +603,7 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
         await onSubmit(taskToSubmit)
       }
     } catch (error) {
-      console.error("保存数据失败:", error)
+      console.error("[TeachingTaskFormPage] save failed:", error)
     } finally {
       setIsSaving(false)
     }
@@ -504,48 +655,13 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={onBack}
-              className="gap-2 bg-transparent"
-              disabled={isSaving || isLoading || autoSaveStatus === "saving" || autoSaveStatus === "saved"}
-            >
-              <X className="w-4 h-4" />
-              取消
-            </Button>
-            <Button
-              onClick={handleSubmit}
-              className="gap-2"
-              disabled={isSaving || isLoading || autoSaveStatus === "saving" || autoSaveStatus === "saved"}
-              variant={autoSaveStatus === "saved" ? "default" : autoSaveStatus === "failed" ? "destructive" : "default"}
-            >
-              {isSaving ? (
-                <>
-                  <Spinner className="w-4 h-4" />
-                  保存中
-                </>
-              ) : autoSaveStatus === "saving" ? (
-                <>
-                  <Spinner className="w-4 h-4" />
-                  自动保存中
-                </>
-              ) : autoSaveStatus === "saved" ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  已保存
-                </>
-              ) : autoSaveStatus === "failed" ? (
-                <>
-                  <X className="w-4 h-4" />
-                  保存失败
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4" />
-                  保存
-                </>
-              )}
-            </Button>
+            <SaveCancelActions
+              onCancel={onBack}
+              onSubmit={handleSubmit}
+              isSaving={isSaving}
+              isLoading={isLoading}
+              autoSaveStatus={autoSaveStatus}
+            />
           </div>
         </div>
 
@@ -802,224 +918,100 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
 
               {/* Row 4: 专业评委 + 院校评委 */}
               <div className="grid grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label>专业评委</Label>
-                  <div
-                    className="min-h-10 rounded-md bg-background px-3 py-2 flex items-center gap-2 border border-gray-300 cursor-pointer"
-                    onClick={() => setIsMemberSelectorOpen(true)}
-                  >
-                    <div className="flex items-center flex-wrap gap-2 flex-1">
-                      {(formData.juryMembers || []).length > 0 ? (
-                        <>
-                          {/* 显示前3个成员标签 */}
-                          {(formData.juryMembers || []).slice(0, 3).map((member) => (
-                            <div
-                              key={member.id}
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                            >
-                              <span>{member.name}</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setFormData({
-                                    ...formData,
-                                    juryMembers: (formData.juryMembers || []).filter((m) => m.id !== member.id),
-                                  })
-                                }}
-                                className="ml-1 text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ))}
-                          {/* 第4个及以后显示"等X人" */}
-                          {(formData.juryMembers || []).length > 3 && (
-                            <div
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm"
-                            >
-                              <span className="whitespace-nowrap">等{(formData.juryMembers || []).length}人</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setFormData({
-                                    ...formData,
-                                    juryMembers: [],
-                                  })
-                                }}
-                                className="ml-1 text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm">
-                          暂未设置
-                        </span>
-                      )}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 w-8 p-0 flex-shrink-0 text-primary hover:text-white hover:bg-primary"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setIsMemberSelectorOpen(true)
-                      }}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>院校评委</Label>
-                  <div
-                    className="min-h-10 rounded-md bg-background px-3 py-2 flex items-center gap-2 border border-gray-300 cursor-pointer"
-                    onClick={() => setIsCollegeMemberSelectorOpen(true)}
-                  >
-                    <div className="flex items-center flex-wrap gap-2 flex-1">
-                      {(formData.collegeJuryMembers || []).length > 0 ? (
-                        <>
-                          {/* 显示前3个成员标签 */}
-                          {(formData.collegeJuryMembers || []).slice(0, 3).map((member) => (
-                            <div
-                              key={member.id}
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm"
-                            >
-                              <span>{member.name}</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setFormData({
-                                    ...formData,
-                                    collegeJuryMembers: (formData.collegeJuryMembers || []).filter((m) => m.id !== member.id),
-                                  })
-                                }}
-                                className="ml-1 text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                          ))}
-                          {/* 第4个及以后显示"等X人" */}
-                          {(formData.collegeJuryMembers || []).length > 3 && (
-                            <div
-                              className="inline-flex items-center gap-1 px-2 py-1 bg-primary/5 border border-primary/30 rounded-md text-sm"
-                            >
-                              <span className="whitespace-nowrap">等{(formData.collegeJuryMembers || []).length}人</span>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setFormData({
-                                    ...formData,
-                                    collegeJuryMembers: [],
-                                  })
-                                }}
-                                className="ml-1 text-muted-foreground hover:text-foreground"
-                              >
-                                <X className="w-3 h-3" />
-                              </button>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-1 bg-primary/10 border border-primary/30 rounded-md text-sm">
-                          暂未设置
-                        </span>
-                      )}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-8 w-8 p-0 flex-shrink-0 text-primary hover:text-white hover:bg-primary"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setIsCollegeMemberSelectorOpen(true)
-                      }}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
+                <JuryMemberField
+                  label="专业评委"
+                  members={formData.juryMembers || []}
+                  onOpen={() => setIsMemberSelectorOpen(true)}
+                  onRemove={(id) =>
+                    setFormData({
+                      ...formData,
+                      juryMembers: (formData.juryMembers || []).filter((m) => m.id !== id),
+                    })
+                  }
+                  onClear={() => setFormData({ ...formData, juryMembers: [] })}
+                />
+                <JuryMemberField
+                  label="院校评委"
+                  members={formData.collegeJuryMembers || []}
+                  onOpen={() => setIsCollegeMemberSelectorOpen(true)}
+                  onRemove={(id) =>
+                    setFormData({
+                      ...formData,
+                      collegeJuryMembers: (formData.collegeJuryMembers || []).filter((m) => m.id !== id),
+                    })
+                  }
+                  onClear={() => setFormData({ ...formData, collegeJuryMembers: [] })}
+                />
               </div>
             </div>
           </div>
         </div>
 
-        <UniversalTreeSelector
-          open={isPublishSelectorOpen}
-          onOpenChange={setIsPublishSelectorOpen}
+        {isPublishSelectorOpen && (
+          <UniversalTreeSelector
+            open={isPublishSelectorOpen}
+            onOpenChange={setIsPublishSelectorOpen}
+            onConfirm={(nodes) => {
+              const selectedNodes = Array.isArray(nodes) ? nodes : nodes ? [nodes] : []
+              const targetType = formData.targetType || "course"
+              const publishNodes: PublishNode[] = selectedNodes
+                .filter((node) => node.nodeType === targetType)
+                .map((node) => ({
+                  nodeId: node.nodeId,
+                  nodeName: node.nodeName,
+                  nodeType: targetType,
+                }))
+              setFormData({
+                ...formData,
+                publishNodes,
+              })
+              if (formErrors.publishNodes && publishNodes.length > 0) {
+                setFormErrors((prev) => ({ ...prev, publishNodes: false }))
+              }
+            }}
+            mode="multiple"
+            title="选择发布范围"
+            description={`请选择需要接收任务的「${TARGET_TYPE_LABEL[formData.targetType || "course"]}」节点`}
+            selectableType={formData.targetType || "course"}
+            initialSelectedIds={(formData.publishNodes || []).map((node) => String(node.nodeId))}
+            rootType="university"
+            rootId={String(formData.universityId || initialTask.universityId)}
+          />
+        )}
 
-          onConfirm={(nodes) => {
-            const selectedNodes = Array.isArray(nodes) ? nodes : nodes ? [nodes] : []
-            const targetType = formData.targetType || "course"
-            // 仅返回与任务层级一致的节点（单任务单层级，不向下展开）
-            const publishNodes: PublishNode[] = selectedNodes
-              .filter((node) => node.nodeType === targetType)
-              .map((node) => ({
-                nodeId: node.nodeId,  // 保留原始格式，如 'course_2334'
-                nodeName: node.nodeName,
-                nodeType: targetType,
-              }))
-            setFormData({
-              ...formData,
-              publishNodes,
-            })
-            // 清除发布范围的错误状态
-            if (formErrors.publishNodes && publishNodes.length > 0) {
-              setFormErrors((prev) => ({ ...prev, publishNodes: false }))
-            }
-          }}
-          mode="multiple"
-          title="选择发布范围"
-          description={`请选择需要接收任务的「${TARGET_TYPE_LABEL[formData.targetType || "course"]}」节点`}
-          selectableType={formData.targetType || "course"}
-          initialSelectedIds={(formData.publishNodes || []).map((node) => String(node.nodeId))}
-          rootType="university"
-          rootId={String(formData.universityId || initialTask.universityId)}
-        />
+        {isMemberSelectorOpen && (
+          <MemberSelector
+            open={isMemberSelectorOpen}
+            onOpenChange={setIsMemberSelectorOpen}
+            mode="multiple"
+            nodeType="university"
+            departmentId={String(formData.universityId || initialTask.universityId)}
+            title="选择专业评委成员"
+            description="请选择指定的专业评委成员"
+            initialSelectedMembers={formData.juryMembers || []}
+            onConfirm={(selected) => {
+              const members = Array.isArray(selected) ? selected : [selected]
+              setFormData({ ...formData, juryMembers: members })
+            }}
+          />
+        )}
 
-        <MemberSelector
-          open={isMemberSelectorOpen}
-          onOpenChange={setIsMemberSelectorOpen}
-          mode="multiple"
-          nodeType="university"
-          departmentId={String(formData.universityId || initialTask.universityId)}
-          title="选择专业评委成员"
-          description="请选择指定的专业评委成员"
-          initialSelectedMembers={formData.juryMembers || []}
-          onConfirm={(selected) => {
-            const members = Array.isArray(selected) ? selected : [selected]
-            setFormData({
-              ...formData,
-              juryMembers: members,
-            })
-          }}
-        />
-
-        <MemberSelector
-          open={isCollegeMemberSelectorOpen}
-          onOpenChange={setIsCollegeMemberSelectorOpen}
-          mode="multiple"
-          nodeType="university"
-          departmentId={String(formData.universityId || initialTask.universityId)}
-          title="选择院校评委成员"
-          description="请选择指定的院校评委成员"
-          initialSelectedMembers={formData.collegeJuryMembers || []}
-          onConfirm={(selected) => {
-            const members = Array.isArray(selected) ? selected : [selected]
-            setFormData({
-              ...formData,
-              collegeJuryMembers: members,
-            })
-          }}
-        />
+        {isCollegeMemberSelectorOpen && (
+          <MemberSelector
+            open={isCollegeMemberSelectorOpen}
+            onOpenChange={setIsCollegeMemberSelectorOpen}
+            mode="multiple"
+            nodeType="university"
+            departmentId={String(formData.universityId || initialTask.universityId)}
+            title="选择院校评委成员"
+            description="请选择指定的院校评委成员"
+            initialSelectedMembers={formData.collegeJuryMembers || []}
+            onConfirm={(selected) => {
+              const members = Array.isArray(selected) ? selected : [selected]
+              setFormData({ ...formData, collegeJuryMembers: members })
+            }}
+          />
+        )}
 
         {/* Evaluation Standards Section */}
         <div className="space-y-4">
@@ -1200,70 +1192,37 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
 
                               {/* Row 1: Level and Coefficient/Condition - 12 column layout */}
                               <div className="grid grid-cols-12 gap-2 p-3 border-b border-border">
-                                {/* Business Indicator: Level (6 cols) + Coefficient (6 cols) */}
-                                {standard.type === "business" ? (
+                                <div className={cn(standard.type === "business" ? "col-span-6" : "col-span-3", "flex items-center justify-center")}>
+                                  <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
+                                    <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
+                                  </div>
+                                </div>
+                                <div className={cn(standard.type === "business" ? "col-span-6" : "col-span-3", "flex flex-col items-start justify-center gap-1")}>
+                                  <Label className="text-xs text-muted-foreground">系数</Label>
+                                  <Input
+                                    type="number"
+                                    min="0.1"
+                                    max="1"
+                                    step="0.1"
+                                    value={level.coefficient}
+                                    onChange={(e) =>
+                                      handleUpdateLevel(standard.id, level.level, "coefficient", parseFloat(e.target.value) || 0.1)
+                                    }
+                                    placeholder="0.1-1"
+                                    className="h-8 text-xs w-20"
+                                  />
+                                </div>
+                                {standard.type !== "business" && (
                                   <>
-                                    {/* Column 1-6: Level */}
-                                    <div className="col-span-6 flex items-center justify-center">
-                                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
-                                        {/* 调整等级字号到1.5倍后再增加1.2倍（text-lg -> text-2xl -> text-3xl），字重设置为400 */}
-                                        <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
-                                      </div>
-                                    </div>
-                                    {/* Column 7-12: Coefficient */}
-                                    <div className="col-span-6 flex flex-col items-start justify-center gap-1">
-                                      <Label className="text-xs text-muted-foreground">系数</Label>
-                                      <Input
-                                        type="number"
-                                        min="0.1"
-                                        max="1"
-                                        step="0.1"
-                                        value={level.coefficient}
-                                        onChange={(e) =>
-                                          handleUpdateLevel(standard.id, level.level, "coefficient", parseFloat(e.target.value) || 0.1)
-                                        }
-                                        placeholder="0.1-1"
-                                        className="h-8 text-xs w-20"
-                                      />
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    {/* System Indicator: Level (3 cols) + Coefficient (3 cols) + Operator (3 cols) + Threshold (3 cols) */}
-                                    {/* Column 1-3: Level */}
-                                    <div className="col-span-3 flex items-center justify-center">
-                                      <div className="w-12 h-12 rounded-lg bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20 flex items-center justify-center">
-                                        {/* 调整等级字号到1.5倍后再增加1.2倍（text-lg -> text-2xl -> text-3xl），字重设置为400 */}
-                                        <span className="text-3xl font-normal text-primary">{getLevelLabel(level.level)}</span>
-                                      </div>
-                                    </div>
-                                    {/* Column 4-6: Coefficient */}
-                                    <div className="col-span-3 flex flex-col items-start justify-center gap-1">
-                                      <Label className="text-xs text-muted-foreground">系数</Label>
-                                      <Input
-                                        type="number"
-                                        min="0.1"
-                                        max="1"
-                                        step="0.1"
-                                        value={level.coefficient}
-                                        onChange={(e) =>
-                                          handleUpdateLevel(standard.id, level.level, "coefficient", parseFloat(e.target.value) || 0.1)
-                                        }
-                                        placeholder="0.1-1"
-                                        className="h-8 text-xs w-20"
-                                      />
-                                    </div>
-                                    {/* Column 7-9: Operator */}
                                     <div className="col-span-3 flex flex-col items-start justify-center gap-1">
                                       <Label className="text-xs text-muted-foreground">运算符</Label>
                                       <Select
                                         value={level.condition?.operator || ">"}
                                         onValueChange={(value) => {
-                                          const newCondition = {
+                                          handleUpdateLevel(standard.id, level.level, "condition", {
                                             operator: value as any,
                                             threshold: level.condition?.threshold || 0,
-                                          }
-                                          handleUpdateLevel(standard.id, level.level, "condition", newCondition)
+                                          })
                                         }}
                                       >
                                         <SelectTrigger className="w-full h-8 text-xs">
@@ -1280,7 +1239,6 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
                                         </SelectContent>
                                       </Select>
                                     </div>
-                                    {/* Column 10-12: Threshold */}
                                     <div className="col-span-3 flex flex-col items-start justify-center gap-1">
                                       <Label className="text-xs text-muted-foreground">阈值</Label>
                                       <Input
@@ -1288,11 +1246,10 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
                                         step="0.01"
                                         value={level.condition?.threshold || 0}
                                         onChange={(e) => {
-                                          const newCondition = {
+                                          handleUpdateLevel(standard.id, level.level, "condition", {
                                             operator: level.condition?.operator || ">",
                                             threshold: parseFloat(e.target.value) || 0,
-                                          }
-                                          handleUpdateLevel(standard.id, level.level, "condition", newCondition)
+                                          })
                                         }}
                                         placeholder="阈值"
                                         className="h-8 text-xs w-20"
@@ -1338,48 +1295,13 @@ export function TeachingTaskFormPage({ task: initialTask, onBack, onSubmit, onAu
 
         {/* 底部保存取消按钮 */}
         <div className="flex justify-center gap-2 pt-4">
-          <Button
-            variant="outline"
-            onClick={onBack}
-            className="gap-2 bg-transparent"
-            disabled={isSaving || isLoading || autoSaveStatus === "saving" || autoSaveStatus === "saved"}
-          >
-            <X className="w-4 h-4" />
-            取消
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            className="gap-2"
-            disabled={isSaving || isLoading || autoSaveStatus === "saving" || autoSaveStatus === "saved"}
-            variant={autoSaveStatus === "saved" ? "default" : autoSaveStatus === "failed" ? "destructive" : "default"}
-          >
-            {isSaving ? (
-              <>
-                <Spinner className="w-4 h-4" />
-                保存中
-              </>
-            ) : autoSaveStatus === "saving" ? (
-              <>
-                <Spinner className="w-4 h-4" />
-                自动保存中
-              </>
-            ) : autoSaveStatus === "saved" ? (
-              <>
-                <Check className="w-4 h-4" />
-                已保存
-              </>
-            ) : autoSaveStatus === "failed" ? (
-              <>
-                <X className="w-4 h-4" />
-                保存失败
-              </>
-            ) : (
-              <>
-                <Check className="w-4 h-4" />
-                保存
-              </>
-            )}
-          </Button>
+          <SaveCancelActions
+            onCancel={onBack}
+            onSubmit={handleSubmit}
+            isSaving={isSaving}
+            isLoading={isLoading}
+            autoSaveStatus={autoSaveStatus}
+          />
         </div>
       </div>
     </div>

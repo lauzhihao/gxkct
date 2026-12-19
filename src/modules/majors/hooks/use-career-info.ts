@@ -218,7 +218,7 @@ export function useCareerInfo(initialData: MajorMetadata | undefined, worksData:
             }
           })
           .catch((error) => {
-            console.error("获取职业信息失败:", error)
+            console.error("[useCareerInfo] failed to fetch career info:", error)
           })
       }
     },

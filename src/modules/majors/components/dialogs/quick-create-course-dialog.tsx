@@ -60,9 +60,10 @@ export function QuickCreateCourseDialog({
     if (open) {
       setCourseName("")
       setTeachers([])
-      setTimeout(() => {
+      const focusTimer = setTimeout(() => {
         courseNameInputRef.current?.focus()
       }, 0)
+      return () => clearTimeout(focusTimer)
     }
   }, [open])
 
@@ -203,7 +204,7 @@ export function QuickCreateCourseDialog({
         })
       }
     } catch (error) {
-      console.error("[QuickCreateCourseDialog] 创建课程失败:", error)
+      console.error("[QuickCreateCourseDialog] failed to create course:", error)
       toast({
         variant: "destructive",
         title: "创建失败",
