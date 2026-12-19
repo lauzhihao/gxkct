@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback, useRef } from "react"
+import { useState, useCallback, useRef, useEffect } from "react"
 import type { Node } from "@xyflow/react"
 
 import { FlowNodeType } from "@/components/flow/utils/types"
@@ -376,6 +376,27 @@ export function useCanvasDrawers({
 
   // 正在更新的面板ID集合（用于显示loading效果）
   const [updatingPanelIds, setUpdatingPanelIds] = useState<Set<string>>(new Set())
+  const pendingTimerIdsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+
+  const scheduleUpdatingPanelClear = useCallback((id: string) => {
+    const timerId = setTimeout(() => {
+      pendingTimerIdsRef.current.delete(timerId)
+      setUpdatingPanelIds(prev => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+    }, 300)
+    pendingTimerIdsRef.current.add(timerId)
+  }, [])
+
+  useEffect(() => {
+    const timerIds = pendingTimerIdsRef.current
+    return () => {
+      timerIds.forEach((timerId) => clearTimeout(timerId))
+      timerIds.clear()
+    }
+  }, [])
 
   // 编辑弹窗状态
   const [editDialog, setEditDialog] = useState<EditDialogState>({
@@ -580,13 +601,7 @@ export function useCanvasDrawers({
       } finally {
         setIsSavingCoursePoints(false)
 
-        setTimeout(() => {
-          setUpdatingPanelIds(prev => {
-            const next = new Set(prev)
-            next.delete(panelId)
-            return next
-          })
-        }, 300)
+        scheduleUpdatingPanelClear(panelId)
       }
     },
     [
@@ -595,6 +610,7 @@ export function useCanvasDrawers({
       onCoursePointsUpdate,
       onEnsureLatestCanvasOssKey,
       onProjectMatrixUpdate,
+      scheduleUpdatingPanelClear,
     ]
   )
 
@@ -641,15 +657,9 @@ export function useCanvasDrawers({
 
       onKsaItemsUpdate?.(panelId, ksaItems)
 
-      setTimeout(() => {
-        setUpdatingPanelIds(prev => {
-          const next = new Set(prev)
-          next.delete(panelId)
-          return next
-        })
-      }, 300)
+      scheduleUpdatingPanelClear(panelId)
     },
-    [ksaDrawer.panelId, onKsaItemsUpdate]
+    [ksaDrawer.panelId, onKsaItemsUpdate, scheduleUpdatingPanelClear]
   )
 
   // 关闭KSA编辑抽屉
@@ -689,15 +699,9 @@ export function useCanvasDrawers({
 
       onChaptersUpdate?.(panelId, chapters)
 
-      setTimeout(() => {
-        setUpdatingPanelIds(prev => {
-          const next = new Set(prev)
-          next.delete(panelId)
-          return next
-        })
-      }, 300)
+      scheduleUpdatingPanelClear(panelId)
     },
-    [chapterDrawer.panelId, onChaptersUpdate]
+    [chapterDrawer.panelId, onChaptersUpdate, scheduleUpdatingPanelClear]
   )
 
   // 关闭章节编辑抽屉
@@ -739,15 +743,9 @@ export function useCanvasDrawers({
       }))
       setIsSavingObjectives(false)
 
-      setTimeout(() => {
-        setUpdatingPanelIds(prev => {
-          const next = new Set(prev)
-          next.delete(panelId)
-          return next
-        })
-      }, 300)
+      scheduleUpdatingPanelClear(panelId)
     },
-    [objectiveDrawer.panelId, onObjectivesUpdate]
+    [objectiveDrawer.panelId, onObjectivesUpdate, scheduleUpdatingPanelClear]
   )
 
   // 关闭教学目标编辑抽屉
@@ -826,15 +824,9 @@ export function useCanvasDrawers({
 
       onProjectMatrixUpdate?.(nodeId, matrixData)
 
-      setTimeout(() => {
-        setUpdatingPanelIds(prev => {
-          const next = new Set(prev)
-          next.delete(nodeId)
-          return next
-        })
-      }, 300)
+      scheduleUpdatingPanelClear(nodeId)
     },
-    [projectMatrixDrawer.nodeId, onProjectMatrixUpdate]
+    [projectMatrixDrawer.nodeId, onProjectMatrixUpdate, scheduleUpdatingPanelClear]
   )
 
   // 关闭项目矩阵编辑抽屉
@@ -938,15 +930,9 @@ export function useCanvasDrawers({
       // 通知外部（用于持久化等）
       onGraduationSupportUpdate?.(panelId, data)
 
-      setTimeout(() => {
-        setUpdatingPanelIds(prev => {
-          const next = new Set(prev)
-          next.delete(panelId)
-          return next
-        })
-      }, 300)
+      scheduleUpdatingPanelClear(panelId)
     },
-    [graduationSupportDrawer.panelId, onNodeDataUpdate, onGraduationSupportUpdate]
+    [graduationSupportDrawer.panelId, onNodeDataUpdate, onGraduationSupportUpdate, scheduleUpdatingPanelClear]
   )
 
   // 关闭专业矩阵编辑抽屉

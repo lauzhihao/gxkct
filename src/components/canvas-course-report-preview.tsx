@@ -6,6 +6,7 @@
  */
 
 import { useState, useCallback, useEffect, useMemo } from "react"
+import dynamic from "next/dynamic"
 import { Button } from "@/shared/components/ui/button"
 import {
   FileText, Target, BookOpen, Layers, Brain, Wrench, Heart,
@@ -23,7 +24,10 @@ import type {
 } from "./canvas-elements/types"
 import type { TreeNode } from "@/types"
 import { findKsaByReference } from "@/shared/utils/ksa"
-import { CanvasSaveWizard } from "./canvas-save-wizard"
+const CanvasSaveWizard = dynamic(
+  () => import("./canvas-save-wizard").then((mod) => mod.CanvasSaveWizard),
+  { ssr: false }
+)
 import { SafeRichTextContent } from "@/shared/components/ui/safe-rich-text-content"
 import { showError, showSuccess } from "@/shared/utils/toast-utils"
 import { getStoredAuthUser } from "@/lib/api/auth-config"
@@ -1012,21 +1016,23 @@ export function CanvasCourseReportPreview({
       </div>
 
       {/* 保存向导对话框 */}
-      <CanvasSaveWizard
-        open={isSaveWizardOpen}
-        onOpenChange={setIsSaveWizardOpen}
-        courseInfo={courseInfo}
-        canvasElements={canvasElements}
-        canvasOssKey={canvasOssKey}
-        treeData={treeData}
-        onSaveSuccess={handleSaveSuccess}
-        onUpdateCourseInfo={handleUpdateCourseInfo}
-        onExportWord={handleExportWord}
-        isExportingWord={isExportingWord}
-        canExportWord={canExportWord}
-        exportWordDisabledReason={exportWordDisabledReason}
-        onEnsureLatestCanvasOssKey={onEnsureLatestCanvasOssKey}
-      />
+      {isSaveWizardOpen && (
+        <CanvasSaveWizard
+          open={isSaveWizardOpen}
+          onOpenChange={setIsSaveWizardOpen}
+          courseInfo={courseInfo}
+          canvasElements={canvasElements}
+          canvasOssKey={canvasOssKey}
+          treeData={treeData}
+          onSaveSuccess={handleSaveSuccess}
+          onUpdateCourseInfo={handleUpdateCourseInfo}
+          onExportWord={handleExportWord}
+          isExportingWord={isExportingWord}
+          canExportWord={canExportWord}
+          exportWordDisabledReason={exportWordDisabledReason}
+          onEnsureLatestCanvasOssKey={onEnsureLatestCanvasOssKey}
+        />
+      )}
     </div>
   )
 }

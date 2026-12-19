@@ -2,6 +2,7 @@
 
 import "./ai-assistant.css"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
+import dynamic from "next/dynamic"
 import Image from "next/image"
 import { Plus, Copy, Check, FileText } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
@@ -16,7 +17,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/shared/components/ui/alert-dialog"
-import { AiCanvasPanel } from "./ai-canvas-panel"
+const AiCanvasPanel = dynamic(
+  () => import("./ai-canvas-panel").then((mod) => mod.AiCanvasPanel),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+        画布加载中...
+      </div>
+    ),
+  }
+)
 import {
   CanvasAction,
   CanvasComponentType,
@@ -76,7 +87,10 @@ import {
   getChapterGenerationReadiness,
   getProjectMatrixGenerationReadiness,
 } from "./ai-assistant/connection-menu-handlers"
-import { GeminiDemoDrawer } from "./ai-assistant/gemini-demo-drawer"
+const GeminiDemoDrawer = dynamic(
+  () => import("./ai-assistant/gemini-demo-drawer").then((mod) => mod.GeminiDemoDrawer),
+  { ssr: false }
+)
 import { useDebugMode } from "@/shared/hooks/use-debug-mode"
 import type { CourseMatrixData } from "./canvas-elements/types"
 import { getCourseMatrixObjectiveReferenceIssues } from "@/lib/utils/course-matrix-objective-references"
@@ -371,6 +385,26 @@ export function AiAssistantDrawer({
   const showGeminiEntry = useDebugMode()
   const isCourseDetailCanvas = initialCanvasData !== null
   const [isGeminiDemoOpen, setIsGeminiDemoOpen] = useState(false)
+  const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sessionIdCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reloadTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimerRef.current !== null) {
+        clearTimeout(scrollTimerRef.current)
+        scrollTimerRef.current = null
+      }
+      if (sessionIdCopyTimerRef.current !== null) {
+        clearTimeout(sessionIdCopyTimerRef.current)
+        sessionIdCopyTimerRef.current = null
+      }
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+        reloadTimerRef.current = null
+      }
+    }
+  }, [])
   const [inputMessage, setInputMessage] = useState("")
   const [isInputExpanded, setIsInputExpanded] = useState(false)
 
@@ -652,7 +686,11 @@ export function AiAssistantDrawer({
   const closeDrawerAndRefreshIfNeeded = useCallback((shouldRefresh: boolean) => {
     onOpenChange(false)
     if (shouldRefresh && typeof window !== "undefined") {
-      window.setTimeout(() => {
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current)
+      }
+      reloadTimerRef.current = window.setTimeout(() => {
+        reloadTimerRef.current = null
         window.location.reload()
       }, 80)
     }
@@ -936,6 +974,7 @@ export function AiAssistantDrawer({
     const oldSessionId = sessionId
 
     streamingControllerRef.current?.abort()
+    streamingControllerRef.current = null
     const newSessionId = generateSessionId()
     const newMessages = [createWelcomeMessage()]
 
@@ -963,6 +1002,9 @@ export function AiAssistantDrawer({
     // 重置重做状态
     setIsRegenerating(false)
     setRegenerateTag(null)
+    // 清理旧会话的节点加载与删除缓存
+    setDeletedElementIds(new Set())
+    setElementLoadingStates(new Map())
 
     // 保存新会话到localStorage
     saveSessionToStorage(newSessionId, newMessages)
@@ -1032,6 +1074,7 @@ export function AiAssistantDrawer({
   useEffect(() => {
     return () => {
       streamingControllerRef.current?.abort()
+      streamingControllerRef.current = null
     }
   }, [])
 
@@ -1051,7 +1094,11 @@ export function AiAssistantDrawer({
       // - 新消息时延迟 50ms
       // - 在 setTimeout 内部获取 ref，确保此时 DOM 已挂载
       const delay = justOpened ? 450 : 50
-      setTimeout(() => {
+      if (scrollTimerRef.current !== null) {
+        clearTimeout(scrollTimerRef.current)
+      }
+      scrollTimerRef.current = setTimeout(() => {
+        scrollTimerRef.current = null
         const viewport = scrollViewportRef.current
         if (viewport) {
           viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
@@ -2593,7 +2640,13 @@ export function AiAssistantDrawer({
                   onClick={() => {
                     navigator.clipboard.writeText(sessionId)
                     setSessionIdCopied(true)
-                    setTimeout(() => setSessionIdCopied(false), 2000)
+                    if (sessionIdCopyTimerRef.current !== null) {
+                      clearTimeout(sessionIdCopyTimerRef.current)
+                    }
+                    sessionIdCopyTimerRef.current = setTimeout(() => {
+                      sessionIdCopyTimerRef.current = null
+                      setSessionIdCopied(false)
+                    }, 2000)
                   }}
                   className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
                   title="点击复制SessionId"
@@ -2857,11 +2910,13 @@ export function AiAssistantDrawer({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <GeminiDemoDrawer
-        open={isGeminiDemoOpen}
-        onOpenChange={setIsGeminiDemoOpen}
-        userName={userName}
-      />
+      {isGeminiDemoOpen && (
+        <GeminiDemoDrawer
+          open={isGeminiDemoOpen}
+          onOpenChange={setIsGeminiDemoOpen}
+          userName={userName}
+        />
+      )}
     </Sheet>
   )
 }

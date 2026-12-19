@@ -255,6 +255,31 @@ function AiCanvasPanelInner({
   buildingProgress = null,
   lockGraduationSupportOrganization = false,
 }: AiCanvasPanelProps) {
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const connectionMenuTimerRef = useRef<number | null>(null)
+
+  const scheduleFocus = useCallback((fn: () => void, delayMs: number) => {
+    if (focusTimerRef.current !== null) {
+      clearTimeout(focusTimerRef.current)
+    }
+    focusTimerRef.current = setTimeout(() => {
+      focusTimerRef.current = null
+      fn()
+    }, delayMs)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current !== null) {
+        clearTimeout(focusTimerRef.current)
+        focusTimerRef.current = null
+      }
+      if (connectionMenuTimerRef.current !== null) {
+        window.clearTimeout(connectionMenuTimerRef.current)
+        connectionMenuTimerRef.current = null
+      }
+    }
+  }, [])
   const stageLabelMap: Record<string, string> = {
     "base-ready": "骨架已就绪",
     "panel-cards": "课点/KSA 明细加载中",
@@ -499,7 +524,7 @@ function AiCanvasPanelInner({
           const nodeWidth = targetNode.measured?.width || targetNode.width || 300
           const nodeHeight = targetNode.measured?.height || targetNode.height || 200
           const absolutePos = getAbsolutePosition(targetNode, nodeMap)
-          setTimeout(() => {
+          scheduleFocus(() => {
             setCenter(
               absolutePos.x + nodeWidth / 2,
               absolutePos.y + nodeHeight / 2,
@@ -515,7 +540,7 @@ function AiCanvasPanelInner({
           const nodeWidth = targetNode.measured?.width || targetNode.width || 300
           const nodeHeight = targetNode.measured?.height || targetNode.height || 200
           const absolutePos = getAbsolutePosition(targetNode, nodeMap)
-          setTimeout(() => {
+          scheduleFocus(() => {
             setCenter(
               absolutePos.x + nodeWidth / 2,
               absolutePos.y + nodeHeight / 2,
@@ -533,7 +558,7 @@ function AiCanvasPanelInner({
           const nodeWidth = targetNode.measured?.width || targetNode.width || 300
           const nodeHeight = targetNode.measured?.height || targetNode.height || 200
           const absolutePos = getAbsolutePosition(targetNode, nodeMap)
-          setTimeout(() => {
+          scheduleFocus(() => {
             setCenter(
               absolutePos.x + nodeWidth / 2,
               absolutePos.y + nodeHeight / 2,
@@ -547,7 +572,7 @@ function AiCanvasPanelInner({
       prevNodePositionsRef.current = currentNodePositions
       prevExternalSelectedIdsRef.current = externalSelectedIds
     }
-  }, [nodes, setNodes, setCenter, getZoom, disableAutoFocus, disableAutoSelectNewNodes])
+  }, [nodes, setNodes, setCenter, getZoom, disableAutoFocus, disableAutoSelectNewNodes, scheduleFocus])
 
   useEffect(() => {
     const currentEdgeIds = new Set(edges.map(e => e.id))
@@ -758,7 +783,11 @@ function AiCanvasPanelInner({
             sourceNodeId: connectionState.fromNode?.id || null,
             sourceHandle: connectionState.fromHandle?.id || null,
           })
-          window.setTimeout(() => {
+          if (connectionMenuTimerRef.current !== null) {
+            window.clearTimeout(connectionMenuTimerRef.current)
+          }
+          connectionMenuTimerRef.current = window.setTimeout(() => {
+            connectionMenuTimerRef.current = null
             ignoreNextConnectionMenuCloseRef.current = false
           }, 0)
         }

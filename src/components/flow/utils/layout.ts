@@ -2,6 +2,8 @@ import dagre from "dagre"
 import type { Node, Edge } from "@xyflow/react"
 import { NODE_DEFAULT_SIZES, FlowNodeType } from "./types"
 
+export { generateEdgeId } from "./edge-id"
+
 /**
  * 布局方向类型
  */
@@ -98,96 +100,4 @@ export function applyDagreLayout(
       },
     }
   })
-}
-
-/**
- * 计算适合画布的视口
- * @param nodes 节点数组
- * @param padding 边距
- */
-export function calculateFitView(
-  nodes: Node[],
-  padding: number = 50
-): { x: number; y: number; zoom: number } {
-  if (nodes.length === 0) {
-    return { x: 0, y: 0, zoom: 1 }
-  }
-
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
-
-  nodes.forEach((node) => {
-    const size = getNodeSize(node)
-    const { x, y } = node.position
-
-    minX = Math.min(minX, x)
-    minY = Math.min(minY, y)
-    maxX = Math.max(maxX, x + size.width)
-    maxY = Math.max(maxY, y + size.height)
-  })
-
-  const width = maxX - minX + padding * 2
-  const height = maxY - minY + padding * 2
-
-  return {
-    x: minX - padding,
-    y: minY - padding,
-    zoom: Math.min(1, Math.min(800 / width, 600 / height)),
-  }
-}
-
-/**
- * 生成边的唯一ID
- */
-export function generateEdgeId(source: string, target: string): string {
-  return `edge_${source}_${target}`
-}
-
-/**
- * 根据层级关系生成默认边
- * 课程信息 → 教学目标 → 课点 → KSA → 课程矩阵 → 项目矩阵
- */
-export function generateHierarchyEdges(nodes: Node[]): Edge[] {
-  const edges: Edge[] = []
-
-  // 按类型分组节点
-  const nodesByType: Record<string, Node[]> = {}
-  nodes.forEach((node) => {
-    const type = node.type || "unknown"
-    if (!nodesByType[type]) {
-      nodesByType[type] = []
-    }
-    nodesByType[type].push(node)
-  })
-
-  // 定义层级连接关系
-  const hierarchy: [string, string][] = [
-    [FlowNodeType.COURSE_INFO, FlowNodeType.OBJECTIVE],
-    [FlowNodeType.OBJECTIVE, FlowNodeType.COURSE_POINT],
-    [FlowNodeType.COURSE_POINT, FlowNodeType.KSA],
-    [FlowNodeType.KSA, FlowNodeType.COURSE_MATRIX],
-    [FlowNodeType.COURSE_MATRIX, FlowNodeType.PROJECT_MATRIX],
-  ]
-
-  // 为每个层级创建连接
-  hierarchy.forEach(([sourceType, targetType]) => {
-    const sourceNodes = nodesByType[sourceType] || []
-    const targetNodes = nodesByType[targetType] || []
-
-    // 每个源节点连接到所有目标节点
-    sourceNodes.forEach((source) => {
-      targetNodes.forEach((target) => {
-        edges.push({
-          id: generateEdgeId(source.id, target.id),
-          source: source.id,
-          target: target.id,
-          type: "smoothstep",
-        })
-      })
-    })
-  })
-
-  return edges
 }
