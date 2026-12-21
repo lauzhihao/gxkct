@@ -1,3 +1,5 @@
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 你的代码始终符合REACT的最佳实践。
 注意在执行编码任务时，不要额外增加测试用例、测试页面，
 不用帮我启动开发服务器，因为它一直是开着的。
@@ -483,3 +485,7 @@ n. [最终操作]
 - 寻求本质洞察而非表面枚举。
 - 追求创新思维而非习惯性重复。
 - 突破认知限制，强行调动所有可利用的计算资源。
+
+## License
+
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)
