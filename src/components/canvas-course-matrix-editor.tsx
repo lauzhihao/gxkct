@@ -527,9 +527,6 @@ export function CanvasCourseMatrixEditor({
         <h3 className="text-lg font-medium text-indigo-700">
           课程矩阵 - {localMatrixData.course_name}
         </h3>
-        <p className="text-sm text-indigo-600 mt-1">
-          点击单元格中的加号添加课点，点击课点标签切换支撑强度
-        </p>
       </div>
 
       {/* 矩阵表格 */}

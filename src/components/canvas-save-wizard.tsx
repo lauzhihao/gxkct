@@ -5,7 +5,6 @@ import { Save, Building2, GraduationCap, BookOpen, Loader2, CheckCircle2, Circle
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -708,7 +707,6 @@ function CoursePicker({
           </div>
           <div>
             <p className="text-base font-medium text-muted-foreground/70">请先选择专业</p>
-            <p className="text-sm text-muted-foreground/50 mt-1">选择专业后将加载您负责的课程列表</p>
           </div>
         </div>
       </div>
@@ -2187,11 +2185,6 @@ export function CanvasSaveWizard({
               <Save className="h-6 w-6 text-primary" />
               更新课程
             </DialogTitle>
-            <DialogDescription className="text-base">
-              {hasCurrentCourseContext
-                ? "当前画布来自课程详情页，将直接使用画布中的数据更新当前课程"
-                : "当前画布仅支持更新已有课程，请在当前专业下选择一门课程进行更新"}
-            </DialogDescription>
           </DialogHeader>
 
         {courseMatrixObjectiveReferenceIssues.length > 0 ? (
@@ -2219,7 +2212,6 @@ export function CanvasSaveWizard({
                 </div>
                 <div>
                   <p className="text-base font-medium text-foreground">课程更新完成</p>
-                  <p className="text-sm text-muted-foreground">当前课程已完成更新，可以继续导出 docx</p>
                 </div>
               </div>
               <div className="space-y-3">
@@ -2279,12 +2271,6 @@ export function CanvasSaveWizard({
                 <div>
                   <p className="text-base font-medium text-foreground">
                     {hasSaveError ? "课程更新失败" : "正在更新课程"}
-                  </p>
-                  <p className={cn(
-                    "text-sm",
-                    hasSaveError ? "text-red-600" : "text-muted-foreground"
-                  )}>
-                    {hasSaveError ? saveErrorMessage : saveStepMessage}
                   </p>
                 </div>
               </div>
@@ -2354,12 +2340,6 @@ export function CanvasSaveWizard({
               disabled={shouldLockOrganizationSelection}
             />
 
-            {shouldLockOrganizationSelection ? (
-              <div className="rounded-lg border border-border bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
-                学校、院系、专业由当前画布中的支撑关系自动确定，更新时不允许切换组织信息。
-              </div>
-            ) : null}
-
             {/* 课程列表区 */}
             <div className="flex-1 min-h-0 overflow-hidden pt-3">
               {hasCurrentCourseContext ? (
@@ -2386,20 +2366,6 @@ export function CanvasSaveWizard({
                   onSearchChange={setCourseSearchTerm}
                   majorId={selectedPath.majorId}
                 />
-              )}
-            </div>
-
-            <div className="rounded-lg border border-border bg-secondary/20 px-4 py-3 text-sm text-muted-foreground">
-              {hasCurrentCourseContext ? (
-                <span>
-                  即将把当前画布中的课程内容直接更新到当前课程：`{selectedCourseName || courseInfo?.name || savedCourseId}`
-                </span>
-              ) : selectedCourseId ? (
-                <span>
-                  即将把当前画布中的课程内容更新到课程：`{selectedCourseName || selectedCourseId}`
-                </span>
-              ) : (
-                <span>请选择当前专业下的一门已有课程，系统将直接使用当前画布中已配置的教学目标、支撑关系、课点和矩阵数据进行更新。</span>
               )}
             </div>
 

@@ -15,7 +15,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -398,9 +397,6 @@ export function FeedbackDialog({
       >
         <DialogHeader>
           <DialogTitle>问题反馈</DialogTitle>
-          <DialogDescription>
-            提交使用问题或优化建议，也可在「我的反馈」中随时查看处理进度。
-          </DialogDescription>
         </DialogHeader>
 
         <Tabs

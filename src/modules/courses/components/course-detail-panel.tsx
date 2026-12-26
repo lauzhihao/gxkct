@@ -1329,7 +1329,7 @@ export function CourseDetail({
       <LoadingState
         variant="card"
         title={courseLoadError === "该学期无课程数据" ? "该学期无课程数据" : "加载失败"}
-        description={courseLoadError || "无法获取课程详情，请检查网络连接或刷新重试"}
+        description={courseLoadError === "该学期无课程数据" ? "" : (courseLoadError || "无法获取课程详情，请检查网络连接或刷新重试")}
       />
     )
   }

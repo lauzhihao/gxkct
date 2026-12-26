@@ -17,7 +17,6 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
@@ -608,9 +607,6 @@ export function Header({ currentPath, treeData }: HeaderProps) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>确认重置密码</AlertDialogTitle>
-            <AlertDialogDescription>
-              请输入新密码，确认后将为当前登录用户执行重置。
-            </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-3">
             <div className="relative">
