@@ -176,6 +176,8 @@ const COLUMN_LABELS: Record<string, string> = {
   examdetail: "考核细则",
   exampercent: "成绩比例",
   gbm: "国标码",
+  is_current_user: "是否本人",
+  isCurrentUser: "是否本人",
 }
 
 const COLUMN_LABELS_NORMALIZED: Record<string, string> = Object.entries(COLUMN_LABELS).reduce(
@@ -462,6 +464,15 @@ const CONSTRUCTION_STAGE_LABELS: Record<string, string> = {
   qualified: "已达标",
 }
 
+const APPLY_STATUS_LABELS: Record<string, string> = {
+  "0": "申请发起",
+  "1": "邀请发起",
+  "8": "已确认邀请",
+  "9": "已审批通过",
+  "-8": "已拒绝邀请",
+  "-9": "已拒绝申请",
+}
+
 const FILTER_LABELS: Record<string, string> = {
   keyword: "关键词",
   ownerName: "负责人",
@@ -516,6 +527,11 @@ const SKIPPED_FILTER_KEYS = new Set([
   "courseIds",
   "taskId",
   "opcodes",
+  "entity",
+  "mode",
+  "groupBy",
+  "groupby",
+  "metrics",
 ])
 
 function splitIdentifierTokens(name: string): string[] {
@@ -681,6 +697,17 @@ function formatConstructionStage(value: unknown): string {
   return CONSTRUCTION_STAGE_LABELS[trimmed] || trimmed
 }
 
+function formatApplyStatus(value: unknown): string {
+  if (typeof value === "number" && Number.isInteger(value)) {
+    return APPLY_STATUS_LABELS[String(value)] || String(value)
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim()
+    return APPLY_STATUS_LABELS[trimmed] || trimmed
+  }
+  return ""
+}
+
 function formatRootFolderFileCounts(value: unknown): string {
   if (!value || typeof value !== "object" || Array.isArray(value)) return ""
   return Object.entries(value as Record<string, unknown>)
@@ -730,6 +757,12 @@ function formatCellValue(key: string, value: unknown, isSqlMode = false): string
   if ((key === "constructionStage" || key === "建设阶段") && typeof value === "string") {
     const cleaned = stripEmbeddedIds(value)
     return cleaned ? formatConstructionStage(cleaned) || "—" : "—"
+  }
+  if (
+    (key === "apply_status" || key === "applyStatus" || key === "审批状态") &&
+    (typeof value === "number" || typeof value === "string")
+  ) {
+    return formatApplyStatus(value) || "—"
   }
   if (
     (key === "rootFolderFileCounts" || key === "目录资源") &&
@@ -788,12 +821,19 @@ function isNumericValue(
   return false
 }
 
+const STAT_METRIC_KEY_RE = /^统计指标(?:\(\d+\))?$/
+
 function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[] {
   if (!appliedFilters) return []
   const tags: string[] = []
   for (const [key, value] of Object.entries(appliedFilters)) {
     const cleanedKey = key.trim().replace(/`/g, "")
-    if (!cleanedKey || SKIPPED_FILTER_KEYS.has(cleanedKey) || isIdOrTechnicalColumn(cleanedKey)) {
+    if (
+      !cleanedKey ||
+      SKIPPED_FILTER_KEYS.has(cleanedKey) ||
+      STAT_METRIC_KEY_RE.test(cleanedKey) ||
+      isIdOrTechnicalColumn(cleanedKey)
+    ) {
       continue
     }
     if (value === null || value === undefined || value === "") continue
@@ -1092,7 +1132,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
             <caption id={captionId} className="sr-only">
               {title}
             </caption>
-            <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur-sm">
+            <thead className="sticky top-0 z-10 bg-muted">
               <tr>
                 {columns.map((col) => {
                   const numeric = isNumericValue(col, tableRows, isSqlMode)
@@ -1100,7 +1140,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
                     <th
                       key={col}
                       scope="col"
-                      className={`px-2.5 py-1.5 font-medium text-muted-foreground border-b border-border/60 whitespace-nowrap ${
+                      className={`px-2.5 py-1.5 font-medium text-muted-foreground border-b border-border/60 whitespace-nowrap min-w-fit ${
                         numeric ? "text-right" : "text-left"
                       }`}
                     >
@@ -1123,7 +1163,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
                     return (
                       <td
                         key={col}
-                        className={`px-2.5 py-1.5 text-foreground whitespace-nowrap ${
+                        className={`px-2.5 py-1.5 text-foreground whitespace-nowrap min-w-fit ${
                           numeric ? "text-right tabular-nums" : "text-left"
                         }`}
                       >
