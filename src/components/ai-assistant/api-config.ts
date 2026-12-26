@@ -69,6 +69,7 @@ export const TOOL_NAME_MAP: Record<string, string> = {
   mcp_get_construction_activity: "查询建设动态",
   mcp_get_course_details: "查询课程详情",
   mcp_get_major_or_course_matrix: "查询矩阵摘要",
+  mcp_run_semantic_query: "执行智能数据查询",
 }
 
 /**
