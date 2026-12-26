@@ -70,6 +70,7 @@ export const TOOL_NAME_MAP: Record<string, string> = {
   mcp_get_course_details: "查询课程详情",
   mcp_get_major_or_course_matrix: "查询矩阵摘要",
   mcp_run_semantic_query: "执行智能数据查询",
+  mcp_run_readonly_sql: "执行只读数据查询",
   mcp_get_data_schema: "查看数据模型",
 }
 

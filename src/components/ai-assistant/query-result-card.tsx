@@ -15,6 +15,7 @@ const ENTITY_MODE_LABELS: Record<string, string> = {
   "activity:aggregate": "建设动态",
   "evaluation:list": "督导评价",
   "evaluation:aggregate": "督导评价",
+  "sql:sql": "数据查询",
 }
 
 const COLUMN_LABELS: Record<string, string> = {
@@ -190,6 +191,7 @@ const ID_NAME_PAIRS: Array<[string, string]> = [
 ]
 
 function resolveHeaderLabel(payload: QueryResultPayload): string {
+  if (payload.mode === "sql") return ENTITY_MODE_LABELS["sql:sql"]
   const entity = payload.entity || "course"
   const mode = payload.mode || "list"
   return ENTITY_MODE_LABELS[`${entity}:${mode}`] || ENTITY_MODE_LABELS[`${entity}:list`] || "查询结果"
@@ -269,17 +271,19 @@ function formatGroupLabel(value: string): string {
   return trimmed
 }
 
-function formatCellValue(key: string, value: unknown): string {
+function formatCellValue(key: string, value: unknown, isSqlMode = false): string {
   if (value === null || value === undefined || value === "") return "—"
   if (typeof value === "boolean") return value ? "是" : "否"
-  if (key === "owners" || key === "managers") return formatOwnerNames(value) || "—"
-  if (key === "constructionStage") return formatConstructionStage(value) || "—"
-  if (key === "rootFolderFileCounts") return formatRootFolderFileCounts(value) || "—"
+  if ((key === "owners" || key === "managers") && Array.isArray(value)) return formatOwnerNames(value) || "—"
+  if (key === "constructionStage" && typeof value === "string") return formatConstructionStage(value) || "—"
+  if (key === "rootFolderFileCounts" && typeof value === "object" && !Array.isArray(value)) {
+    return formatRootFolderFileCounts(value) || "—"
+  }
   if ((key === "label" || key === "key") && typeof value === "string") {
     return formatGroupLabel(value) || "—"
   }
   if (typeof value === "number") {
-    if (key.endsWith("Rate") || key === "matchedShareOfVisibleCourses") {
+    if (!isSqlMode && (key.endsWith("Rate") || key === "matchedShareOfVisibleCourses")) {
       return formatRate(value)
     }
     if (Number.isInteger(value)) return String(value)
@@ -292,8 +296,12 @@ function formatCellValue(key: string, value: unknown): string {
   return String(value)
 }
 
-function isNumericValue(key: string, rows: Array<Record<string, unknown>>): boolean {
-  if (key.endsWith("Count") || key.endsWith("Rate") || key.endsWith("Score") || key === "count") {
+function isNumericValue(
+  key: string,
+  rows: Array<Record<string, unknown>>,
+  isSqlMode = false
+): boolean {
+  if (!isSqlMode && (key.endsWith("Count") || key.endsWith("Rate") || key.endsWith("Score") || key === "count")) {
     return true
   }
   for (const row of rows) {
@@ -367,7 +375,21 @@ function getColumnsForGroups(groups: Array<Record<string, unknown>>): string[] {
   return cols
 }
 
-function getColumnsForRows(rows: Array<Record<string, unknown>>): string[] {
+function getColumnsForRows(
+  rows: Array<Record<string, unknown>>,
+  payload?: QueryResultPayload
+): string[] {
+  if (payload?.mode === "sql" && Array.isArray(payload.columns) && payload.columns.length > 0) {
+    const ordered: string[] = []
+    const seen = new Set<string>()
+    for (const col of payload.columns) {
+      if (typeof col === "string" && col.length > 0 && !seen.has(col)) {
+        seen.add(col)
+        ordered.push(col)
+      }
+    }
+    if (ordered.length > 0) return ordered
+  }
   const allKeys: string[] = []
   const seen = new Set<string>()
   for (const row of rows) {
@@ -405,6 +427,7 @@ function getWarningMessages(payload: QueryResultPayload): string[] {
     result.add("数据量达到扫描上限，统计结果可能不完整。")
   }
   if (
+    payload.mode !== "sql" &&
     payload.truncated &&
     !payload.scanTruncated &&
     !Array.from(result).some((m) => m.includes("截断") || m.includes("上限") || m.includes("仅显示"))
@@ -434,19 +457,26 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
   const filterTags = getActiveFilterTags(payload.appliedFilters)
   const warnings = getWarningMessages(payload)
 
+  const isSqlMode = payload.mode === "sql"
   const groups = Array.isArray(payload.groups) ? payload.groups : []
   const rows = Array.isArray(payload.rows) ? payload.rows : []
   const isAggregateTable = payload.mode === "aggregate" && groups.length > 0
   const tableRows = isAggregateTable ? groups : rows
-  const columns = isAggregateTable ? getColumnsForGroups(groups) : getColumnsForRows(rows)
+  const columns = isAggregateTable ? getColumnsForGroups(groups) : getColumnsForRows(rows, payload)
 
   const summaryEntries =
     tableRows.length === 0 && payload.summary
       ? Object.entries(payload.summary).filter(([, val]) => val !== null && val !== undefined && val !== "")
       : []
 
-  const hasCounts = typeof payload.totalMatched === "number" || typeof payload.totalVisibleCourses === "number"
+  const sqlCountText = isSqlMode
+    ? `返回 ${rows.length} 行${payload.truncated ? "（已截断）" : ""}`
+    : null
+  const hasCounts =
+    !isSqlMode &&
+    (typeof payload.totalMatched === "number" || typeof payload.totalVisibleCourses === "number")
   const shareText =
+    !isSqlMode &&
     payload.entity === "course" &&
     typeof payload.matchedShareOfVisibleCourses === "number" &&
     Number.isFinite(payload.matchedShareOfVisibleCourses)
@@ -457,6 +487,11 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
     <div className="min-w-0 max-w-full rounded-lg border border-border/70 bg-card/80 text-xs overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 border-b border-border/50 bg-muted/30">
         <span className="font-medium text-foreground whitespace-nowrap">{title}</span>
+        {sqlCountText && (
+          <span className="tabular-nums text-muted-foreground whitespace-nowrap">
+            {sqlCountText}
+          </span>
+        )}
         {hasCounts && (
           <span className="tabular-nums text-muted-foreground whitespace-nowrap">
             命中 {payload.totalMatched ?? 0} / 可见 {payload.totalVisibleCourses ?? 0}
@@ -501,7 +536,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
             <thead className="sticky top-0 z-10 bg-muted/90 backdrop-blur-sm">
               <tr>
                 {columns.map((col) => {
-                  const numeric = isNumericValue(col, tableRows)
+                  const numeric = isNumericValue(col, tableRows, isSqlMode)
                   return (
                     <th
                       key={col}
@@ -518,10 +553,13 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
             </thead>
             <tbody className="divide-y divide-border/40">
               {tableRows.map((row, rowIndex) => (
-                <tr key={String(row.key ?? row.id ?? row.courseId ?? rowIndex)} className="hover:bg-muted/20">
+                <tr
+                  key={isSqlMode ? rowIndex : String(row.key ?? row.id ?? row.courseId ?? rowIndex)}
+                  className="hover:bg-muted/20"
+                >
                   {columns.map((col) => {
-                    const numeric = isNumericValue(col, tableRows)
-                    const formatted = formatCellValue(col, row[col])
+                    const numeric = isNumericValue(col, tableRows, isSqlMode)
+                    const formatted = formatCellValue(col, row[col], isSqlMode)
                     return (
                       <td
                         key={col}
@@ -548,7 +586,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
                 {COLUMN_LABELS[key] || key}
               </div>
               <div className="mt-0.5 text-sm font-medium text-foreground tabular-nums truncate">
-                {formatCellValue(key, val)}
+                {formatCellValue(key, val, isSqlMode)}
               </div>
             </div>
           ))}

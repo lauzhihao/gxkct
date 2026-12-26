@@ -645,6 +645,9 @@ export interface QueryResultPayload {
   truncated?: boolean
   scanTruncated?: boolean
   filterApplied?: boolean
+  columns?: string[]
+  executedTables?: string[]
+  scopeMode?: string
   summary?: Record<string, unknown>
   rows?: Array<Record<string, unknown>>
   groups?: Array<Record<string, unknown>>
