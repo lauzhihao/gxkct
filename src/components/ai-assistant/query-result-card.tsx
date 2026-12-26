@@ -84,13 +84,59 @@ const COLUMN_LABELS: Record<string, string> = {
   submittedAt: "提交时间",
   updatedAt: "更新时间",
   owners: "负责人",
+  managers: "负责人",
+  collegeId: "学院ID",
+  positionFilledCount: "定位已填",
+  introductionFilledCount: "简介已填",
+  criterionFilledCount: "标准已填",
+  periodFilledCount: "学时已填",
+  rootFolderFileCounts: "目录资源",
+  latestFullScore: "满分",
+  latestSubmittedAt: "最新提交时间",
+  hasSyllabus: "大纲",
+  hasLessonPlan: "教案",
+  hasCourseware: "课件",
+  isQualified: "三项达标",
+  hasOwner: "有负责人",
+  constructionStage: "建设阶段",
+  requiredResourceFolders: "包含资源目录",
+  missingResourceFolders: "缺少资源目录",
+  withSyllabusCount: "有大纲",
+  missingSyllabusCount: "无大纲",
+  withLessonPlanCount: "有教案",
+  withCoursewareCount: "有课件",
+  missingLessonPlanOrCoursewareCount: "无教案或课件",
+  qualifiedCount: "已达标",
+  qualifiedRate: "达标率",
+  zeroResourceCount: "零资源",
+  withOwnerCount: "有负责人",
+  withoutOwnerCount: "无负责人",
+  stageNotStartedCount: "未开始",
+  stageBuildingCount: "建设中",
+  stageAwaitingEvaluationCount: "待评估",
+  stageQualifiedCount: "阶段已达标",
   lineageInBaseSemester: "沿袭自对比学期",
+}
+
+const CONSTRUCTION_STAGE_LABELS: Record<string, string> = {
+  notStarted: "未开始",
+  building: "建设中",
+  awaitingEvaluation: "待评估",
+  qualified: "已达标",
 }
 
 const FILTER_LABELS: Record<string, string> = {
   keyword: "关键词",
   ownerName: "负责人",
   hasKsa: "KSA",
+  hasSyllabus: "大纲",
+  hasLessonPlan: "教案",
+  hasCourseware: "课件",
+  isQualified: "三项达标",
+  hasOwner: "有负责人",
+  constructionStage: "建设阶段",
+  requiredResourceFolders: "包含资源目录",
+  missingResourceFolders: "缺少资源目录",
   basicInfoComplete: "基本信息完整",
   positionFilled: "定位",
   introductionFilled: "简介",
@@ -154,26 +200,62 @@ function formatRate(value: number): string {
   return `${pct.toFixed(1)}%`
 }
 
+function unwrapDisplayText(item: unknown): string {
+  if (item === null || item === undefined) return ""
+  if (typeof item === "string") return item.trim()
+  if (typeof item === "number") {
+    return Number.isInteger(item) ? String(item) : String(Number(item.toFixed(2)))
+  }
+  if (typeof item === "boolean") return item ? "是" : "否"
+  if (typeof item === "object") {
+    const record = item as Record<string, unknown>
+    const raw = record.name ?? record.userName ?? record.label ?? record.title ?? record.value
+    if (raw === null || raw === undefined) return ""
+    if (typeof raw === "string") return raw.trim()
+    if (typeof raw === "number") {
+      return Number.isInteger(raw) ? String(raw) : String(Number(raw.toFixed(2)))
+    }
+    if (typeof raw === "boolean") return raw ? "是" : "否"
+    return ""
+  }
+  return ""
+}
+
 function formatOwnerNames(value: unknown): string {
   if (!Array.isArray(value)) return ""
-  const names = value
-    .map((item) => {
-      if (typeof item === "string") return item.trim()
-      if (item && typeof item === "object") {
-        const record = item as Record<string, unknown>
-        const raw = record.name ?? record.userName ?? record.label
-        return typeof raw === "string" ? raw.trim() : ""
+  return value.map(unwrapDisplayText).filter(Boolean).join("、")
+}
+
+function formatConstructionStage(value: unknown): string {
+  if (typeof value !== "string") return ""
+  const trimmed = value.trim()
+  return CONSTRUCTION_STAGE_LABELS[trimmed] || trimmed
+}
+
+function formatRootFolderFileCounts(value: unknown): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return ""
+  return Object.entries(value as Record<string, unknown>)
+    .map(([folder, count]) => {
+      const name = folder.trim()
+      if (!name || count === null || count === undefined || count === "") return ""
+      if (typeof count === "number") {
+        return `${name}:${Number.isInteger(count) ? count : Number(count.toFixed(2))}`
+      }
+      if (typeof count === "string" && count.trim()) {
+        return `${name}:${count.trim()}`
       }
       return ""
     })
     .filter(Boolean)
-  return names.join("、")
+    .join("、")
 }
 
 function formatCellValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—"
   if (typeof value === "boolean") return value ? "是" : "否"
-  if (key === "owners") return formatOwnerNames(value) || "—"
+  if (key === "owners" || key === "managers") return formatOwnerNames(value) || "—"
+  if (key === "constructionStage") return formatConstructionStage(value) || "—"
+  if (key === "rootFolderFileCounts") return formatRootFolderFileCounts(value) || "—"
   if (typeof value === "number") {
     if (key.endsWith("Rate") || key === "matchedShareOfVisibleCourses") {
       return formatRate(value)
@@ -182,10 +264,7 @@ function formatCellValue(key: string, value: unknown): string {
     return String(Number(value.toFixed(2)))
   }
   if (Array.isArray(value)) {
-    return value
-      .map((item) => (item === null || item === undefined ? "" : String(item)))
-      .filter(Boolean)
-      .join("、") || "—"
+    return value.map(unwrapDisplayText).filter(Boolean).join("、") || "—"
   }
   if (typeof value === "object") return "—"
   return String(value)
@@ -213,6 +292,27 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
 
     const label = FILTER_LABELS[key]
     if (!label) continue
+
+    if (key === "constructionStage") {
+      if (typeof value === "string") {
+        tags.push(`${label}: ${formatConstructionStage(value)}`)
+      } else if (Array.isArray(value)) {
+        const names = value.map(formatConstructionStage).filter(Boolean)
+        if (names.length > 0) {
+          tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
+        }
+      }
+      continue
+    }
+    if ((key === "requiredResourceFolders" || key === "missingResourceFolders") && Array.isArray(value)) {
+      const names = value.map(unwrapDisplayText).filter(Boolean)
+      if (names.length > 0) {
+        tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
+      } else {
+        tags.push(`${label}: ${value.length}项`)
+      }
+      continue
+    }
 
     if (typeof value === "boolean") {
       tags.push(`${label}: ${value ? "是" : "否"}`)
