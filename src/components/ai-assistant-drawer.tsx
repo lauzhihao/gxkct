@@ -52,6 +52,7 @@ import {
 import type { ChatMessage, MessageAttachment, AiAssistantDrawerProps, FillProgress, FillProgressType } from "@/types/ai-assistant"
 import {
   AI_API_CONFIG,
+  TOOL_NAME_MAP,
   getAIRequestUrl,
   buildAIAuthHeaders,
   buildAIRequest,
@@ -293,12 +294,13 @@ function formatStatusIndicator(status: StatusEventMessage): string {
   const event = String(status.event ?? "")
   const node = String(status.node ?? "")
   const tool = status.tool?.trim()
+  const displayName = tool ? (TOOL_NAME_MAP[tool] || tool) : ""
 
   if (event === "call") {
-    return tool ? `正在调用工具 ${tool}...` : "正在调用工具..."
+    return displayName ? `正在调用 ${displayName}...` : "正在调用工具..."
   }
   if (event === "result") {
-    return tool ? `工具 ${tool} 执行完成` : "工具执行完成"
+    return displayName ? `${displayName} 执行完成` : "工具执行完成"
   }
   if (node === "tools" && event === "start") {
     return "正在执行工具链..."
@@ -2549,10 +2551,7 @@ export function AiAssistantDrawer({
               />
               课程开发AI助手
             </SheetTitle>
-            <div className="flex items-center justify-between text-left">
-              <p className="text-sm text-muted-foreground">
-                灵感来自人工智能，实时协助你分析课程、生成摘要与行动建议。
-              </p>
+            <div className="flex items-center justify-end text-left">
               <div className="flex items-center gap-2 shrink-0">
                 {showGeminiEntry && (
                   <Button
@@ -2614,7 +2613,7 @@ export function AiAssistantDrawer({
               className={`ai-header-divider ${streamingMessageId ? 'ai-header-divider-active' : ''}`}
             />
             {/* SessionId调试信息 */}
-            {sessionId && (
+            {(showGeminiEntry || process.env.NEXT_PUBLIC_AI_DEBUG === 'true') && sessionId && (
               <div className="flex items-center justify-end mt-2">
                 <button
                   type="button"

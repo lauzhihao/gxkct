@@ -447,7 +447,7 @@ export function Header({ currentPath, treeData }: HeaderProps) {
           {/* Color Palette */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-[30px] w-[30px] text-foreground hover:bg-accent hover:text-foreground transition-colors">
+              <Button variant="ghost" size="icon" aria-label="选择主题色" className="h-[30px] w-[30px] text-foreground hover:bg-accent hover:text-foreground transition-colors">
                 <Palette className="h-[17px] w-[17px]" />
               </Button>
             </DropdownMenuTrigger>

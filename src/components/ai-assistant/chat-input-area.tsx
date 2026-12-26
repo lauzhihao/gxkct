@@ -202,10 +202,10 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
               ))}
             </div>
           )}
-          <p className="text-xs text-muted-foreground truncate ml-auto">
+          <p className="text-xs text-muted-foreground whitespace-normal leading-snug ml-auto">
             {isUploadingFile
               ? "文件处理中，请稍候..."
-              : "AI 可能会生成不准确的内容，请务必核对后再决定是否采纳。"}
+              : "AI 内容仅供参考，请核对后采纳。"}
           </p>
         </div>
       </div>
