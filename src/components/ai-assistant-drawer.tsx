@@ -52,6 +52,7 @@ import {
 import type { ChatMessage, MessageAttachment, AiAssistantDrawerProps, FillProgress, FillProgressType } from "@/types/ai-assistant"
 import {
   AI_API_CONFIG,
+  STORAGE_KEYS,
   TOOL_NAME_MAP,
   getAIRequestUrl,
   buildAIAuthHeaders,
@@ -106,6 +107,8 @@ const CANVAS_TO_FLOW_TYPE: Record<CanvasComponentType, string> = {
 
 const INDICATOR_DEFAULT_TEXT = "正在准备响应..."
 const INDICATOR_UPDATE_THROTTLE_MS = 220
+const SESSION_FORBIDDEN_ROTATE_MESSAGE =
+  "当前会话归属已变更或登录已更新，已为您开启新会话，请重新发送。"
 
 type IndicatorSource = "processing" | "status" | "thinking"
 type ThinkingDisplayMode = "accumulate" | "latest"
@@ -957,6 +960,33 @@ export function AiAssistantDrawer({
   }
   const greetingForMessage = `${userName}老师：${getTimeGreeting()}。`
 
+  const rotateSessionOnForbidden = useCallback((aiMessageId: string) => {
+    const newSessionId = generateSessionId()
+    setSessionId(newSessionId)
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SESSION_ID, newSessionId)
+      } catch (error) {
+        console.error("保存新会话 ID 失败", error)
+      }
+    }
+    setChatMessages((prev) => {
+      const updatedMessages = prev.map((message) =>
+        message.id === aiMessageId
+          ? {
+              ...message,
+              content: SESSION_FORBIDDEN_ROTATE_MESSAGE,
+              thinking: undefined,
+              isStreaming: false,
+              generationStatus: "failed" as const,
+            }
+          : message
+      )
+      saveSessionToStorage(newSessionId, updatedMessages)
+      return updatedMessages
+    })
+  }, [])
+
   // 创建新会话：重置消息列表并生成新session_id，保存到localStorage
   const handleNewSession = useCallback(() => {
     // 保存旧的 sessionId，用于通知后端清除
@@ -1291,7 +1321,11 @@ export function AiAssistantDrawer({
       const response = await fetch(getAIRequestUrl(), buildAIRequest(payload, controller.signal))
 
       if (!response.ok) {
-        commitAssistantContent(config.errorMessage, undefined, "failed")
+        if (response.status === 403) {
+          rotateSessionOnForbidden(aiMessageId)
+        } else {
+          commitAssistantContent(config.errorMessage, undefined, "failed")
+        }
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -1568,7 +1602,7 @@ export function AiAssistantDrawer({
 
       console.error(`[${config.logPrefix}] 失败:`, error)
     }
-  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, handleCanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren])
+  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, handleCanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren, rotateSessionOnForbidden])
 
   const restoreRegenerateTargetSelection = useCallback((targetId?: string | null) => {
     if (typeof targetId !== "string" || targetId.length === 0) {
@@ -2164,10 +2198,14 @@ export function AiAssistantDrawer({
       const response = await fetch(getAIRequestUrl(), buildAIRequest(payload, controller.signal))
 
       if (!response.ok) {
-        const fallback = controller.signal.aborted
-          ? "已取消本次 AI 响应。"
-          : "抱歉，AI 服务暂时不可用，请稍后再试。"
-        commitAssistantContent(fallback, undefined, "failed")
+        if (response.status === 403) {
+          rotateSessionOnForbidden(aiMessageId)
+        } else {
+          const fallback = controller.signal.aborted
+            ? "已取消本次 AI 响应。"
+            : "抱歉，AI 服务暂时不可用，请稍后再试。"
+          commitAssistantContent(fallback, undefined, "failed")
+        }
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -2472,7 +2510,7 @@ export function AiAssistantDrawer({
         relayoutElements()
       }
     }
-  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, handleCanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren])
+  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, handleCanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren, rotateSessionOnForbidden])
 
   // 连接菜单处理器
   const handleConnectionMenuSelect = useMemo(
