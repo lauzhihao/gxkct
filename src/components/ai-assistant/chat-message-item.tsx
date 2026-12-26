@@ -11,8 +11,9 @@ import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { ChevronDown, ChevronUp, FileText, LayoutGrid, MousePointerClick } from "lucide-react"
-import type { ChatMessage, LinkedElementInfo } from "@/types/ai-assistant"
+import type { ChatMessage, LinkedElementInfo, QueryResultPayload } from "@/types/ai-assistant"
 import { formatRelativeTime } from "@/shared/utils/date-utils"
+import { QueryResultCard } from "./query-result-card"
 
 /**
  * 聊天消息项 Props
@@ -26,6 +27,8 @@ export interface ChatMessageItemProps {
   streamingText?: string
   /** 流式传输中的思考内容 */
   streamingThinking?: string
+  /** 流式传输中的确定性查询结果 */
+  streamingQueryResults?: QueryResultPayload[]
   /** 思考区域是否展开 */
   isThinkingExpanded: boolean
   /** 切换思考区域展开状态 */
@@ -120,6 +123,7 @@ function AssistantMessage({
   isStreaming,
   streamingText,
   streamingThinking,
+  streamingQueryResults,
   isThinkingExpanded,
   onThinkingToggle,
   greetingForMessage,
@@ -136,6 +140,7 @@ function AssistantMessage({
 }) {
   // 思考内容：流式传输时用临时状态，否则用消息中保存的内容
   const thinkingContent = isStreaming ? streamingThinking : message.thinking
+  const queryResultsToRender = isStreaming ? streamingQueryResults : message.queryResults
 
   // [MOD] 流式输出时自动滚动思考区域到底部，使用 interval 避免每个 chunk 触发 effect
   useEffect(() => {
@@ -247,6 +252,18 @@ function AssistantMessage({
           isDeleted={deletedElementIds?.has(message.linkedElement.elementId) ?? false}
           onSelect={handleSelectCanvasElement}
         />
+      )}
+
+      {/* 确定性结构化查询结果卡片（表格与溯源头） */}
+      {queryResultsToRender && queryResultsToRender.length > 0 && (
+        <div className="space-y-2 min-w-0 max-w-full">
+          {queryResultsToRender.map((item, idx) => (
+            <QueryResultCard
+              key={`${message.id}-qr-${item.tool ?? item.entity ?? "q"}-${idx}`}
+              payload={item}
+            />
+          ))}
+        </div>
       )}
 
       {/* 消息内容 */}

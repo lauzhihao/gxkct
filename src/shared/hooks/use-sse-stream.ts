@@ -11,6 +11,7 @@ import {
   isModeEvent,
   isWarningEvent,
   isGenerationSummaryEvent,
+  isQueryResultEvent,
   isErrorEvent,
   isOpenAIChunk,
   CanvasEventMessage,
@@ -21,6 +22,7 @@ import {
   ModeEventMessage,
   WarningEventMessage,
   GenerationSummaryEventMessage,
+  QueryResultEventMessage,
   ErrorEventMessage,
   CanvasAction,
   CanvasComponentType,
@@ -51,6 +53,8 @@ export interface SSEStreamOptions {
   onWarningEvent?: (warning: WarningEventMessage) => void
   /** 处理批量生成结果摘要 */
   onGenerationSummary?: (summary: GenerationSummaryEventMessage) => void
+  /** 处理确定性查询结果事件 */
+  onQueryResultEvent?: (event: QueryResultEventMessage) => void
   /** 处理文本内容块（累积后的完整内容） */
   onContentChunk?: (content: string) => void
   /** 流式处理完成回调 */
@@ -270,6 +274,11 @@ export function useSSEStream(options: SSEStreamOptions): SSEStreamResult {
       const summary = parsed as GenerationSummaryEventMessage
       opts.onGenerationSummary?.(summary)
       return { generationSummary: summary }
+    }
+
+    if (isQueryResultEvent(parsed)) {
+      opts.onQueryResultEvent?.(parsed)
+      return {}
     }
 
     if (isErrorEvent(parsed)) {
