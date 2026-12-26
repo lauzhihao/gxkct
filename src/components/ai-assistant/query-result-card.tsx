@@ -185,6 +185,36 @@ const ID_TECHNICAL_TOKENS = new Set([
 ])
 
 const NORMALIZED_TECHNICAL_KEYS = new Set([
+  "adminid",
+  "classid",
+  "typeid",
+  "key",
+  "collegeid",
+  "semesterid",
+  "courseid",
+  "majorid",
+  "deptid",
+  "departmentid",
+  "userid",
+  "taskid",
+  "teacherid",
+  "lecturerid",
+  "parentid",
+  "nodeid",
+  "objectid",
+  "targetid",
+  "homeid",
+  "permissionid",
+  "relativeid",
+  "lineageid",
+  "sourceid",
+  "relationid",
+  "criterionid",
+  "evaluatorid",
+  "uploaderid",
+  "recordid",
+  "ownerid",
+  "managerid",
   "uniquecode",
   "objectkey",
   "previewkey",
@@ -376,8 +406,13 @@ const DOMAIN_WORD_LABELS: Record<string, string> = {
 }
 
 const ID_TOKEN_REGEX = /(?<![a-zA-Z])ids?(?![a-zA-Z])/i
-const INTERNAL_NODE_ID_RE = /^(univ|dept|major|course|user|task)_\d+$/
+const CONCAT_ID_KEY_RE = /(?<![a-zA-Z])(?:college|semester|course|major|dept|department|user|task|teacher|lecturer|parent|node|object|target|home|permission|relative|lineage|source|relation|criterion|evaluator|uploader|record|owner|manager|admin|class|type|unique|lark|group|school)ids?(?![a-zA-Z])/i
+const INTERNAL_NODE_ID_RE = /^(?:univ|dept|major|course|user|task|college|semester|teacher)_\d+$/i
+const EMBEDDED_NODE_ID_RE = /(?<![A-Za-z0-9_])(?:univ|dept|major|course|user|task|college|semester|teacher)_\d+(?![A-Za-z0-9_])/gi
+const PAREN_ID_RE = /[（(]\s*(?:ID|id|编号)\s*[:：]\s*[A-Za-z0-9_-]+\s*[)）]/g
+const INLINE_ID_KV_RE = /(?<![A-Za-z0-9_])(?:ID|id)\s*[:：]\s*\d+(?![A-Za-z0-9_])/g
 const NUMERIC_STRING_RE = /^-?\d+(\.\d+)?%?$/
+const RATE_KEY_RE = /(?:Rate|率|占比)(?:\(\d+\))?$/
 
 const CONSTRUCTION_STAGE_LABELS: Record<string, string> = {
   notStarted: "未开始",
@@ -451,6 +486,30 @@ function splitIdentifierTokens(name: string): string[] {
     .filter(Boolean)
 }
 
+function stripEmbeddedIds(text: string): string {
+  return text
+    .replace(PAREN_ID_RE, "")
+    .replace(INLINE_ID_KV_RE, "")
+    .replace(EMBEDDED_NODE_ID_RE, "")
+    .replace(/\(\s*\)|（\s*）/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function sanitizeMixedCjkLabel(text: string): string {
+  const stripped = text
+    .replace(/[A-Za-z][A-Za-z0-9_]*/g, (token) => {
+      const proper = ALLOWED_PROPER_NOUNS.get(token.toLowerCase())
+      return proper || ""
+    })
+    .replace(/\(\s*\)|（\s*）/g, "")
+    .replace(/[_/]+(?=\s|$)/g, "")
+    .replace(/^\s*[_/\-:：]+|\s*[_/\-:：]+\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+  return /[\u4e00-\u9fff]/.test(stripped) ? stripped : ""
+}
+
 function isIdOrTechnicalColumn(col: string): boolean {
   const cleaned = col.trim().replace(/`/g, "")
   if (!cleaned) return true
@@ -466,7 +525,7 @@ function isIdOrTechnicalColumn(col: string): boolean {
     return true
   }
 
-  if (ID_TOKEN_REGEX.test(cleaned)) {
+  if (ID_TOKEN_REGEX.test(cleaned) || CONCAT_ID_KEY_RE.test(cleaned)) {
     return true
   }
 
@@ -491,7 +550,7 @@ function translateColumnLabel(col: string): string {
   }
 
   if (/[\u4e00-\u9fff]/.test(cleaned)) {
-    return cleaned
+    return sanitizeMixedCjkLabel(cleaned) || "统计指标"
   }
 
   const exactProper = ALLOWED_PROPER_NOUNS.get(cleaned.toLowerCase())
@@ -546,8 +605,8 @@ function formatRate(value: number): string {
 function unwrapDisplayText(item: unknown): string {
   if (item === null || item === undefined) return ""
   if (typeof item === "string") {
-    const trimmed = item.trim()
-    return INTERNAL_NODE_ID_RE.test(trimmed) ? "" : trimmed
+    const cleaned = stripEmbeddedIds(item)
+    return !cleaned || INTERNAL_NODE_ID_RE.test(cleaned) ? "" : cleaned
   }
   if (typeof item === "number") {
     return Number.isInteger(item) ? String(item) : String(Number(item.toFixed(2)))
@@ -558,8 +617,8 @@ function unwrapDisplayText(item: unknown): string {
     const raw = record.name ?? record.userName ?? record.label ?? record.title ?? record.value
     if (raw === null || raw === undefined) return ""
     if (typeof raw === "string") {
-      const trimmed = raw.trim()
-      return INTERNAL_NODE_ID_RE.test(trimmed) ? "" : trimmed
+      const cleaned = stripEmbeddedIds(raw)
+      return !cleaned || INTERNAL_NODE_ID_RE.test(cleaned) ? "" : cleaned
     }
     if (typeof raw === "number") {
       return Number.isInteger(raw) ? String(raw) : String(Number(raw.toFixed(2)))
@@ -585,13 +644,14 @@ function formatRootFolderFileCounts(value: unknown): string {
   if (!value || typeof value !== "object" || Array.isArray(value)) return ""
   return Object.entries(value as Record<string, unknown>)
     .map(([folder, count]) => {
-      const name = folder.trim()
+      const name = stripEmbeddedIds(folder)
       if (!name || count === null || count === undefined || count === "") return ""
       if (typeof count === "number") {
         return `${name}:${Number.isInteger(count) ? count : Number(count.toFixed(2))}`
       }
-      if (typeof count === "string" && count.trim()) {
-        return `${name}:${count.trim()}`
+      if (typeof count === "string") {
+        const cleaned = stripEmbeddedIds(count)
+        return cleaned ? `${name}:${cleaned}` : ""
       }
       return ""
     })
@@ -600,15 +660,15 @@ function formatRootFolderFileCounts(value: unknown): string {
 }
 
 function formatGroupLabel(value: string): string {
-  const trimmed = value.trim()
-  if (!trimmed || INTERNAL_NODE_ID_RE.test(trimmed)) return ""
-  if (trimmed === "true") return "是"
-  if (trimmed === "false") return "否"
-  if (trimmed.includes(" / ")) {
-    const parts = trimmed
+  const cleaned = stripEmbeddedIds(value)
+  if (!cleaned || INTERNAL_NODE_ID_RE.test(cleaned)) return ""
+  if (cleaned === "true") return "是"
+  if (cleaned === "false") return "否"
+  if (cleaned.includes(" / ")) {
+    const parts = cleaned
       .split(" / ")
       .map((segment) => {
-        const part = segment.trim()
+        const part = stripEmbeddedIds(segment)
         if (!part || INTERNAL_NODE_ID_RE.test(part)) return ""
         if (part === "true") return "是"
         if (part === "false") return "否"
@@ -617,18 +677,18 @@ function formatGroupLabel(value: string): string {
       .filter(Boolean)
     return parts.join(" / ")
   }
-  return trimmed
+  return cleaned
 }
 
 function formatCellValue(key: string, value: unknown, isSqlMode = false): string {
   if (value === null || value === undefined || value === "") return "—"
-  if (typeof value === "string" && INTERNAL_NODE_ID_RE.test(value.trim())) return "—"
   if (typeof value === "boolean") return value ? "是" : "否"
   if ((key === "owners" || key === "managers" || key === "负责人") && Array.isArray(value)) {
     return formatOwnerNames(value) || "—"
   }
   if ((key === "constructionStage" || key === "建设阶段") && typeof value === "string") {
-    return formatConstructionStage(value) || "—"
+    const cleaned = stripEmbeddedIds(value)
+    return cleaned ? formatConstructionStage(cleaned) || "—" : "—"
   }
   if (
     (key === "rootFolderFileCounts" || key === "目录资源") &&
@@ -640,10 +700,14 @@ function formatCellValue(key: string, value: unknown, isSqlMode = false): string
   if ((key === "label" || key === "key" || key === "维度") && typeof value === "string") {
     return formatGroupLabel(value) || "—"
   }
+  if (typeof value === "string") {
+    const cleaned = stripEmbeddedIds(value)
+    return !cleaned || INTERNAL_NODE_ID_RE.test(cleaned) ? "—" : cleaned
+  }
   if (typeof value === "number") {
     if (
       !isSqlMode &&
-      (key.endsWith("Rate") || key.endsWith("率") || key === "matchedShareOfVisibleCourses")
+      (RATE_KEY_RE.test(key) || key === "matchedShareOfVisibleCourses")
     ) {
       return formatRate(value)
     }
@@ -654,7 +718,8 @@ function formatCellValue(key: string, value: unknown, isSqlMode = false): string
     return value.map(unwrapDisplayText).filter(Boolean).join("、") || "—"
   }
   if (typeof value === "object") return "—"
-  return String(value)
+  const fallback = stripEmbeddedIds(String(value))
+  return fallback || "—"
 }
 
 function isNumericValue(
@@ -665,10 +730,9 @@ function isNumericValue(
   if (
     !isSqlMode &&
     (key.endsWith("Count") ||
-      key.endsWith("Rate") ||
+      RATE_KEY_RE.test(key) ||
       key.endsWith("Score") ||
       key.endsWith("数") ||
-      key.endsWith("率") ||
       key === "count")
   ) {
     return true
@@ -692,18 +756,24 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
       continue
     }
     if (value === null || value === undefined || value === "") continue
-    if (typeof value === "string" && INTERNAL_NODE_ID_RE.test(value.trim())) continue
     if (Array.isArray(value) && value.length === 0) continue
 
     const label =
-      FILTER_LABELS[cleanedKey] || (/[\u4e00-\u9fff]/.test(cleanedKey) ? cleanedKey : "")
+      FILTER_LABELS[cleanedKey] ||
+      (/[\u4e00-\u9fff]/.test(cleanedKey) ? sanitizeMixedCjkLabel(cleanedKey) : "")
     if (!label) continue
 
     if (cleanedKey === "constructionStage" || cleanedKey === "建设阶段") {
       if (typeof value === "string") {
-        tags.push(`${label}: ${formatConstructionStage(value)}`)
+        const cleaned = stripEmbeddedIds(value)
+        if (cleaned) {
+          tags.push(`${label}: ${formatConstructionStage(cleaned)}`)
+        }
       } else if (Array.isArray(value)) {
-        const names = value.map(formatConstructionStage).filter(Boolean)
+        const names = value
+          .map((item) => (typeof item === "string" ? stripEmbeddedIds(item) : ""))
+          .map(formatConstructionStage)
+          .filter(Boolean)
         if (names.length > 0) {
           tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
         }
@@ -730,7 +800,12 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
       tags.push(`${label}: ${value ? "是" : "否"}`)
     } else if (Array.isArray(value)) {
       tags.push(`${label}: ${value.length}项`)
-    } else if (typeof value === "number" || typeof value === "string") {
+    } else if (typeof value === "string") {
+      const cleaned = stripEmbeddedIds(value)
+      if (cleaned && !INTERNAL_NODE_ID_RE.test(cleaned)) {
+        tags.push(`${label}: ${cleaned}`)
+      }
+    } else if (typeof value === "number") {
       tags.push(`${label}: ${value}`)
     }
   }
@@ -743,7 +818,10 @@ function getColumnsForGroups(groups: Array<Record<string, unknown>>): string[] {
     (g) => g["维度"] !== undefined && g["维度"] !== null && g["维度"] !== ""
   )
   const hasLabel = groups.some((g) => g.label !== undefined && g.label !== null && g.label !== "")
-  if (hasDim) {
+  const hasKey = groups.some(
+    (g) => typeof g.key === "string" && formatGroupLabel(g.key) !== ""
+  )
+  if (hasDim || (!hasLabel && hasKey)) {
     cols.push("维度")
   } else if (hasLabel) {
     cols.push("label")
@@ -804,17 +882,45 @@ function getColumnsForRows(
 }
 
 function sanitizeWarningMessage(message: string): string {
-  return message
-    .replace(/\bmatchedShareOfVisibleCourses\b/g, "占可见课程比例")
-    .replace(/\bscanTruncated\b/g, "扫描上限")
-    .replace(/\bsummary\b/gi, "汇总")
-    .replace(/\blimit\b/gi, "数量上限")
-    .replace(/\bEXPLAIN\b/gi, "查询校验")
-    .replace(/\bSQL\b/gi, "数据查询")
-    .replace(/\bDSL\b/gi, "统计规则")
-    .replace(/\bMCP\b/gi, "数据服务")
+  const cleaned = stripEmbeddedIds(message)
+    .replace(/(?<![A-Za-z0-9_])is_deleted\s*=\s*\d+(?![A-Za-z0-9_])/gi, "删除标记")
+    .replace(/(?<![A-Za-z0-9_])deleted\s*=\s*\d+(?![A-Za-z0-9_])/gi, "删除标记")
+    .replace(/(?<![A-Za-z0-9_])status\s*=\s*\d+(?![A-Za-z0-9_])/gi, "状态条件")
+    .replace(/(?<![A-Za-z0-9_])matchedShareOfVisibleCourses(?![A-Za-z0-9_])/g, "占可见课程比例")
+    .replace(/(?<![A-Za-z0-9_])scanTruncated(?![A-Za-z0-9_])/g, "扫描上限")
+    .replace(/(?<![A-Za-z0-9_])returnedCount(?![A-Za-z0-9_])/g, "返回数量")
+    .replace(/(?<![A-Za-z0-9_])collegeId(?![A-Za-z0-9_])/gi, "学校范围")
+    .replace(/(?<![A-Za-z0-9_])semesterId(?![A-Za-z0-9_])/gi, "学期范围")
+    .replace(/(?<![A-Za-z0-9_])executedTables(?![A-Za-z0-9_])/gi, "数据表")
+    .replace(/(?<![A-Za-z0-9_])scopeMode(?![A-Za-z0-9_])/gi, "统计范围")
+    .replace(/(?<![A-Za-z0-9_])explainGuard(?![A-Za-z0-9_])/gi, "查询校验")
+    .replace(/(?<![A-Za-z0-9_])GROUP\s+BY(?![A-Za-z0-9_])/gi, "分组统计")
+    .replace(/(?<![A-Za-z0-9_])EXPLAIN(?![A-Za-z0-9_])/gi, "查询校验")
+    .replace(/(?<![A-Za-z0-9_])MySQL(?![A-Za-z0-9_])/gi, "数据库")
+    .replace(/(?<![A-Za-z0-9_])SQL(?![A-Za-z0-9_])/gi, "数据查询")
+    .replace(/(?<![A-Za-z0-9_])DSL(?![A-Za-z0-9_])/gi, "统计规则")
+    .replace(/(?<![A-Za-z0-9_])MCP(?![A-Za-z0-9_])/gi, "数据服务")
+    .replace(/(?<![A-Za-z0-9_])API(?![A-Za-z0-9_])/gi, "接口")
+    .replace(/(?<![A-Za-z0-9_])JSON(?![A-Za-z0-9_])/gi, "数据")
+    .replace(/(?<![A-Za-z0-9_])JOIN(?![A-Za-z0-9_])/gi, "关联")
+    .replace(/(?<![A-Za-z0-9_])NULL(?![A-Za-z0-9_])/gi, "空值")
+    .replace(/(?<![A-Za-z0-9_])limit(?![A-Za-z0-9_])/gi, "数量上限")
+    .replace(/(?<![A-Za-z0-9_])summary(?![A-Za-z0-9_])/gi, "汇总")
+    .replace(/(?<![A-Za-z0-9_])[a-z]+_[a-z0-9_]+(?![A-Za-z0-9_])/gi, "数据项")
+    .replace(/查询校验(?:\s*校验)+/g, "查询校验")
+    .replace(/数据查询(?:\s*查询)+/g, "数据查询")
     .replace(/\s+/g, " ")
     .trim()
+
+  if (!cleaned) return ""
+  const leftoverAscii = cleaned.match(/[A-Za-z][A-Za-z0-9_]*/g)
+  if (
+    leftoverAscii &&
+    leftoverAscii.some((token) => !ALLOWED_PROPER_NOUNS.has(token.toLowerCase()))
+  ) {
+    return "部分数据受范围或系统限制，已按当前可用范围返回。"
+  }
+  return cleaned
 }
 
 function getWarningMessages(payload: QueryResultPayload): string[] {
@@ -968,7 +1074,11 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
                 <tr key={rowIndex} className="hover:bg-muted/20">
                   {columns.map((col) => {
                     const numeric = isNumericValue(col, tableRows, isSqlMode)
-                    const formatted = formatCellValue(col, row[col], isSqlMode)
+                    const cellValue =
+                      isAggregateTable && col === "维度"
+                        ? (row["维度"] ?? row.label ?? row.key)
+                        : row[col]
+                    const formatted = formatCellValue(col, cellValue, isSqlMode)
                     return (
                       <td
                         key={col}
