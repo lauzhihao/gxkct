@@ -291,7 +291,23 @@ function AssistantMessage({
               {streamingText ? <span className="ai-streaming-caret" aria-hidden="true" /> : null}
             </div>
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{contentToRender}</ReactMarkdown>
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                table: ({ children, ...props }) => (
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-label="数据表格"
+                    className="prose-ai-table-wrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  >
+                    <table {...props}>{children}</table>
+                  </div>
+                ),
+              }}
+            >
+              {contentToRender}
+            </ReactMarkdown>
           )}
         </div>
       )}
