@@ -39,6 +39,7 @@ import { useCanvasPersistence } from "@/shared/hooks/use-canvas-persistence"
 import { useSSEStream } from "@/shared/hooks/use-sse-stream"
 import { useFileDrag } from "@/shared/hooks/use-file-drag"
 import { canvasApi } from "@/lib/api/canvas-api"
+import { getStoredAuthUser, getStoredSemesterContext } from "@/lib/api/auth-config"
 import { toast } from "sonner"
 import { ScrollArea } from "@/shared/components/ui/scroll-area"
 import {
@@ -52,6 +53,7 @@ import type { ChatMessage, MessageAttachment, AiAssistantDrawerProps, FillProgre
 import {
   AI_API_CONFIG,
   getAIRequestUrl,
+  buildAIAuthHeaders,
   buildAIRequest,
   type AIRequestPayload,
 } from "./ai-assistant/api-config"
@@ -357,6 +359,29 @@ function resolveFillProgressTypeFromProgress(
 ): FillProgressType | null {
   if (fallbackType) return fallbackType
   return PROGRESS_STAGE_ROUTE_MAP[String(progress.stage || "")] || null
+}
+
+function resolveAIRequestContext(
+  canvasOssKey?: string | null,
+): Pick<AIRequestPayload, "collegeId" | "semesterId" | "activePage"> {
+  const authUser = getStoredAuthUser()
+  const semesterContext = getStoredSemesterContext()
+  const collegeId =
+    typeof authUser?.collegeId === "number" && Number.isFinite(authUser.collegeId)
+      ? authUser.collegeId
+      : null
+  const rawSemesterId = semesterContext?.selectedSemesterId ?? semesterContext?.currentSemesterId ?? null
+  const semesterId =
+    typeof rawSemesterId === "number" && Number.isFinite(rawSemesterId)
+      ? rawSemesterId
+      : null
+  const activePage = canvasOssKey
+    ? "course_canvas"
+    : typeof window !== "undefined"
+      ? window.location.pathname
+      : null
+
+  return { collegeId, semesterId, activePage }
 }
 
 export function AiAssistantDrawer({
@@ -973,6 +998,7 @@ export function AiAssistantDrawer({
     if (oldSessionId) {
       fetch(`${AI_API_CONFIG.SESSION_BASE_PATH}/${oldSessionId}`, {
         method: 'DELETE',
+        headers: buildAIAuthHeaders(),
       }).catch(() => {})
     }
   }, [sessionId, clearCanvas, clearCanvasPersistence, clearAttachedFiles, resetCourseCanvasSaveMonitor])
@@ -1254,6 +1280,7 @@ export function AiAssistantDrawer({
       const payload: AIRequestPayload = {
         sessionId,
         canvasOssKey: ossKey,
+        ...resolveAIRequestContext(ossKey),
         messages: [{ role: 'user', content: config.userContent }],
         ...config.payload,
       }
@@ -1948,9 +1975,9 @@ export function AiAssistantDrawer({
       try {
         await fetch(AI_API_CONFIG.CANCEL_PATH, {
           method: 'POST',
-          headers: {
+          headers: buildAIAuthHeaders({
             'Content-Type': 'application/json',
-          },
+          }),
           body: JSON.stringify({ session_id: sessionId }),
         })
         console.log("[停止生成] 已通知后端终止生成")
@@ -2128,6 +2155,7 @@ export function AiAssistantDrawer({
       const payload: AIRequestPayload = {
         sessionId,
         canvasOssKey: ossKey || undefined,
+        ...resolveAIRequestContext(ossKey),
         messages,
       }
 

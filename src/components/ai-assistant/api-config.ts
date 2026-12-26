@@ -1,3 +1,5 @@
+import { getStoredAuthToken } from '@/lib/api/auth-config'
+
 /**
  * AI 助手 API 配置
  *
@@ -61,6 +63,12 @@ export const TOOL_NAME_MAP: Record<string, string> = {
   show_stage_options: "显示阶段选项",
   analyze_document: "分析文档",
   extract_course_info: "提取课程信息",
+  mcp_get_org_tree: "查询组织架构",
+  mcp_list_semesters: "查询学期列表",
+  mcp_get_department_major_overview: "查询院系/专业概况",
+  mcp_get_construction_activity: "查询建设动态",
+  mcp_get_course_details: "查询课程详情",
+  mcp_get_major_or_course_matrix: "查询矩阵摘要",
 }
 
 /**
@@ -86,6 +94,9 @@ export interface AIRequestMessage {
 export interface AIRequestPayload {
   sessionId: string
   canvasOssKey?: string
+  collegeId?: number | null
+  semesterId?: number | null
+  activePage?: string | null
   messages: AIRequestMessage[]
   // 可选的填充标记
   fill_course_matrix?: boolean
@@ -99,6 +110,20 @@ export interface AIRequestPayload {
   target_chapter_id?: string
   target_panel_id?: string
   target_course_info_id?: string
+}
+
+/**
+ * 构建带可选 authToken 的 AI 请求头（仅在 token 非空时注入，绝不发送空头）
+ */
+export function buildAIAuthHeaders(
+  baseHeaders: Record<string, string> = {}
+): Record<string, string> {
+  const headers: Record<string, string> = { ...baseHeaders }
+  const authToken = getStoredAuthToken()?.trim()
+  if (authToken) {
+    headers.authToken = authToken
+  }
+  return headers
 }
 
 /**
@@ -118,6 +143,18 @@ export function buildAIRequest(
   // 添加画布 OSS Key
   if (payload.canvasOssKey) {
     body.canvas_oss_key = payload.canvasOssKey
+  }
+
+  // 添加只读查询所需的页面与范围上下文（仅发送合法非空字段）
+  if (typeof payload.collegeId === 'number' && Number.isFinite(payload.collegeId)) {
+    body.college_id = payload.collegeId
+  }
+  if (typeof payload.semesterId === 'number' && Number.isFinite(payload.semesterId)) {
+    body.semester_id = payload.semesterId
+  }
+  const activePage = typeof payload.activePage === 'string' ? payload.activePage.trim() : ''
+  if (activePage) {
+    body.active_page = activePage
   }
 
   // 添加各种填充标记
@@ -159,9 +196,9 @@ export function buildAIRequest(
 
   return {
     method: 'POST',
-    headers: {
+    headers: buildAIAuthHeaders({
       'Content-Type': 'application/json',
-    },
+    }),
     body: JSON.stringify(body),
     signal,
   }

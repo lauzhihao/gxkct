@@ -8,6 +8,7 @@ import {
   createMessageCommitter,
   canStartAIRequest,
 } from "@/components/ai-assistant/message-utils"
+import { getStoredAuthUser, getStoredSemesterContext } from "@/lib/api/auth-config"
 import {
   getAIRequestUrl,
   buildAIRequest,
@@ -178,9 +179,29 @@ export function useAIRequest(
       }
 
       // 构建请求负载
+      const authUser = getStoredAuthUser()
+      const semesterContext = getStoredSemesterContext()
+      const collegeId =
+        typeof authUser?.collegeId === "number" && Number.isFinite(authUser.collegeId)
+          ? authUser.collegeId
+          : null
+      const rawSemesterId = semesterContext?.selectedSemesterId ?? semesterContext?.currentSemesterId ?? null
+      const semesterId =
+        typeof rawSemesterId === "number" && Number.isFinite(rawSemesterId)
+          ? rawSemesterId
+          : null
+      const activePage = ossKey
+        ? "course_canvas"
+        : typeof window !== "undefined"
+          ? window.location.pathname
+          : null
+
       const payload: AIRequestPayload = {
         sessionId,
         canvasOssKey: ossKey || undefined,
+        collegeId,
+        semesterId,
+        activePage,
         messages: [{ role: 'user', content: config.userContent }],
         ...config.payload,
       }
