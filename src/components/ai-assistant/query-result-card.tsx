@@ -38,7 +38,7 @@ const COLUMN_LABELS: Record<string, string> = {
   hasSchoolEvaluation: "学校评价",
   positionFilled: "定位",
   introductionFilled: "简介",
-  criterionFilled: "标准",
+  criterionFilled: "考核标准",
   periodFilled: "学时",
   ksaRate: "KSA率",
   missingKsaCount: "未配KSA",
@@ -66,11 +66,17 @@ const COLUMN_LABELS: Record<string, string> = {
   userName: "操作人",
   operatedAt: "操作时间",
   taskTitle: "评价任务",
+  taskStatus: "任务状态",
   evaluationCount: "评价数",
   completedCount: "已完成",
   inProgressCount: "进行中",
   notStartedCount: "未开始",
   schoolTotalScore: "学校评分",
+  deptEvaluationStatus: "院系评价",
+  deptTotalScore: "院系评分",
+  selfEvaluationStatus: "自评状态",
+  selfTotalScore: "自评评分",
+  fullScore: "满分",
   finalScore: "最终评分",
   latestScore: "最新评分",
   scoreRate: "得分率",
@@ -86,10 +92,9 @@ const COLUMN_LABELS: Record<string, string> = {
   updatedAt: "更新时间",
   owners: "负责人",
   managers: "负责人",
-  collegeId: "学院ID",
   positionFilledCount: "定位已填",
   introductionFilledCount: "简介已填",
-  criterionFilledCount: "标准已填",
+  criterionFilledCount: "考核标准已填",
   periodFilledCount: "学时已填",
   rootFolderFileCounts: "目录资源",
   latestFullScore: "满分",
@@ -117,7 +122,262 @@ const COLUMN_LABELS: Record<string, string> = {
   stageAwaitingEvaluationCount: "待评估",
   stageQualifiedCount: "阶段已达标",
   lineageInBaseSemester: "沿袭自对比学期",
+  // SQL snake_case 常见字段映射
+  name: "名称",
+  user_name: "姓名",
+  college_name: "学校",
+  dept_name: "院系",
+  major_name: "专业",
+  course_name: "课程名称",
+  display_name: "名称",
+  folder_name: "资源分类",
+  target_name: "评价对象",
+  title: "标题",
+  description: "说明",
+  credits: "学分",
+  main_textbook: "主教材",
+  student_count: "学生数",
+  children_count: "文件数",
+  status: "状态",
+  teacher_total: "教师数",
+  distinct_total: "去重数量",
+  owner_count: "负责人数",
+  cnt: "数量",
+  video_count: "视频数",
+  ksa_count: "KSA数",
+  participation_rate: "参与率",
 }
+
+const COLUMN_LABELS_NORMALIZED: Record<string, string> = Object.entries(COLUMN_LABELS).reduce(
+  (acc, [key, label]) => {
+    acc[key.toLowerCase().replace(/[_\s]+/g, "")] = label
+    return acc
+  },
+  {} as Record<string, string>
+)
+
+const ALLOWED_PROPER_NOUNS = new Map<string, string>([
+  ["ksa", "KSA"],
+  ["ai", "AI"],
+  ["pdf", "PDF"],
+  ["ppt", "PPT"],
+  ["word", "Word"],
+  ["excel", "Excel"],
+  ["obe", "OBE"],
+  ["ft", "FT"],
+])
+
+const ID_TECHNICAL_TOKENS = new Set([
+  "id",
+  "ids",
+  "uid",
+  "uids",
+  "uuid",
+  "guid",
+  "rid",
+  "pid",
+  "tid",
+  "cid",
+  "did",
+  "mid",
+  "opcode",
+  "opcodes",
+])
+
+const NORMALIZED_TECHNICAL_KEYS = new Set([
+  "uniquecode",
+  "objectkey",
+  "previewkey",
+  "foldercode",
+  "etag",
+  "checksum",
+  "downloadurl",
+  "deleted",
+  "isdeleted",
+  "password",
+  "passwd",
+  "pwd",
+  "secret",
+  "token",
+  "authtoken",
+  "avatar",
+  "email",
+  "contactemail",
+  "dimensions",
+  "scopemode",
+  "executedtables",
+  "explainguard",
+])
+
+const TECHNICAL_CN_SUBSTRINGS = [
+  "主键",
+  "唯一码",
+  "唯一编码",
+  "标识码",
+  "节点标识",
+  "对象键",
+  "系统编号",
+  "课程编号",
+  "专业编号",
+  "院系编号",
+  "教师编号",
+  "用户编号",
+  "任务编号",
+  "账号ID",
+  "内码",
+]
+
+const DOMAIN_WORD_LABELS: Record<string, string> = {
+  course: "课程",
+  courses: "课程",
+  major: "专业",
+  majors: "专业",
+  dept: "院系",
+  department: "院系",
+  departments: "院系",
+  college: "学校",
+  school: "学校",
+  teacher: "教师",
+  teachers: "教师",
+  user: "用户",
+  users: "用户",
+  owner: "负责人",
+  owners: "负责人",
+  manager: "负责人",
+  managers: "负责人",
+  student: "学生",
+  students: "学生",
+  class: "班级",
+  chapter: "章节",
+  unit: "单元",
+  objective: "目标",
+  point: "知识点",
+  points: "知识点",
+  matrix: "矩阵",
+  project: "项目",
+  task: "任务",
+  tasks: "任务",
+  eval: "评价",
+  evaluation: "评价",
+  self: "自评",
+  criterion: "考核标准",
+  syllabus: "大纲",
+  lesson: "教案",
+  plan: "计划",
+  courseware: "课件",
+  resource: "资源",
+  resources: "资源",
+  folder: "目录",
+  folders: "目录",
+  file: "文件",
+  files: "文件",
+  video: "视频",
+  videos: "视频",
+  doc: "文档",
+  document: "文档",
+  score: "评分",
+  full: "满",
+  total: "总",
+  avg: "均",
+  average: "均",
+  min: "最低",
+  max: "最高",
+  sum: "合计",
+  cnt: "数",
+  count: "数",
+  counts: "数",
+  num: "数",
+  number: "数",
+  rate: "率",
+  ratio: "比例",
+  share: "占比",
+  pct: "占比",
+  percent: "占比",
+  percentage: "占比",
+  status: "状态",
+  state: "状态",
+  stage: "阶段",
+  level: "级别",
+  type: "类型",
+  category: "分类",
+  name: "名称",
+  title: "标题",
+  label: "维度",
+  desc: "说明",
+  description: "说明",
+  intro: "简介",
+  introduction: "简介",
+  position: "定位",
+  period: "学时",
+  hour: "学时",
+  hours: "学时",
+  theory: "理论",
+  practice: "实践",
+  credit: "学分",
+  credits: "学分",
+  textbook: "教材",
+  main: "主",
+  update: "更新",
+  updated: "更新",
+  create: "创建",
+  created: "创建",
+  submit: "提交",
+  submitted: "提交",
+  operate: "操作",
+  operated: "操作",
+  operation: "操作",
+  time: "时间",
+  date: "日期",
+  at: "时间",
+  day: "天",
+  days: "天",
+  semester: "学期",
+  term: "学期",
+  year: "年度",
+  week: "周",
+  has: "有",
+  is: "",
+  with: "有",
+  without: "无",
+  missing: "缺失",
+  zero: "零",
+  complete: "完整",
+  completed: "已完成",
+  qualified: "达标",
+  filled: "已填",
+  building: "建设中",
+  started: "开始",
+  not: "未",
+  in: "进行",
+  progress: "中",
+  awaiting: "待",
+  distinct: "去重",
+  overall: "总体",
+  final: "最终",
+  latest: "最新",
+  base: "对比",
+  lineage: "沿袭",
+  participation: "参与",
+  value: "数值",
+  dimension: "维度",
+  summary: "汇总",
+  matched: "命中",
+  visible: "可见",
+  returned: "返回",
+  required: "包含",
+  applied: "应用",
+  related: "关联",
+  supported: "支撑",
+  display: "显示",
+  target: "对象",
+  children: "子项",
+  info: "信息",
+  basic: "基本",
+}
+
+const ID_TOKEN_REGEX = /(?<![a-zA-Z])ids?(?![a-zA-Z])/i
+const INTERNAL_NODE_ID_RE = /^(univ|dept|major|course|user|task)_\d+$/
+const NUMERIC_STRING_RE = /^-?\d+(\.\d+)?%?$/
 
 const CONSTRUCTION_STAGE_LABELS: Record<string, string> = {
   notStarted: "未开始",
@@ -141,7 +401,7 @@ const FILTER_LABELS: Record<string, string> = {
   basicInfoComplete: "基本信息完整",
   positionFilled: "定位",
   introductionFilled: "简介",
-  criterionFilled: "标准",
+  criterionFilled: "考核标准",
   periodFilled: "学时",
   hasMajorMatrix: "专业矩阵",
   hasCourseMatrix: "课程矩阵",
@@ -150,9 +410,6 @@ const FILTER_LABELS: Record<string, string> = {
   hasSchoolEvaluation: "学校评价",
   lineageInBaseSemester: "沿袭自对比学期",
   noUpdateTime: "无更新时间",
-  departmentIds: "院系范围",
-  majorIds: "专业范围",
-  courseIds: "课程范围",
   minFileCount: "最小文件数",
   maxFileCount: "最大文件数",
   minScore: "最低分",
@@ -161,8 +418,6 @@ const FILTER_LABELS: Record<string, string> = {
   updatedWithinDays: "近几天更新",
   updatedAfter: "起始时间",
   updatedBefore: "截止时间",
-  opcodes: "操作类型",
-  taskId: "评价任务",
   filterGroupCount: "组合条件数",
 }
 
@@ -180,15 +435,101 @@ const SKIPPED_FILTER_KEYS = new Set([
   "semesterId",
   "baseSemesterId",
   "filterGroups",
+  "departmentIds",
+  "majorIds",
+  "courseIds",
+  "taskId",
+  "opcodes",
 ])
 
-const ID_NAME_PAIRS: Array<[string, string]> = [
-  ["courseId", "courseName"],
-  ["departmentId", "departmentName"],
-  ["majorId", "majorName"],
-  ["userId", "userName"],
-  ["taskId", "taskTitle"],
-]
+function splitIdentifierTokens(name: string): string[] {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[_\s\-./]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+}
+
+function isIdOrTechnicalColumn(col: string): boolean {
+  const cleaned = col.trim().replace(/`/g, "")
+  if (!cleaned) return true
+  if (cleaned === "序号") return false
+
+  const tokens = splitIdentifierTokens(cleaned)
+  if (tokens.some((token) => ID_TECHNICAL_TOKENS.has(token))) {
+    return true
+  }
+
+  const normalized = cleaned.toLowerCase().replace(/[_\s]+/g, "")
+  if (NORMALIZED_TECHNICAL_KEYS.has(normalized)) {
+    return true
+  }
+
+  if (ID_TOKEN_REGEX.test(cleaned)) {
+    return true
+  }
+
+  if (TECHNICAL_CN_SUBSTRINGS.some((sub) => cleaned.includes(sub))) {
+    return true
+  }
+
+  return false
+}
+
+function translateColumnLabel(col: string): string {
+  const cleaned = col.trim().replace(/`/g, "")
+  if (!cleaned) return "统计指标"
+
+  if (COLUMN_LABELS[cleaned]) {
+    return COLUMN_LABELS[cleaned]
+  }
+
+  const normalized = cleaned.toLowerCase().replace(/[_\s]+/g, "")
+  if (COLUMN_LABELS_NORMALIZED[normalized]) {
+    return COLUMN_LABELS_NORMALIZED[normalized]
+  }
+
+  if (/[\u4e00-\u9fff]/.test(cleaned)) {
+    return cleaned
+  }
+
+  const exactProper = ALLOWED_PROPER_NOUNS.get(cleaned.toLowerCase())
+  if (exactProper) {
+    return exactProper
+  }
+
+  const tokens = splitIdentifierTokens(cleaned)
+  if (tokens.length === 0) return "统计指标"
+
+  const translatedParts: string[] = []
+  let hasSemanticContent = false
+  for (const token of tokens) {
+    const proper = ALLOWED_PROPER_NOUNS.get(token)
+    if (proper) {
+      translatedParts.push(proper)
+      hasSemanticContent = true
+      continue
+    }
+    if (Object.prototype.hasOwnProperty.call(DOMAIN_WORD_LABELS, token)) {
+      const piece = DOMAIN_WORD_LABELS[token]
+      if (piece) {
+        translatedParts.push(piece)
+        hasSemanticContent = true
+      }
+      continue
+    }
+    if (/^\d+$/.test(token)) {
+      translatedParts.push(token)
+      continue
+    }
+    // 任意未翻译的英文单词兜底为通用中文标签，禁止透出原始英文字段名
+    return "统计指标"
+  }
+
+  const joined = translatedParts.join("")
+  return hasSemanticContent && joined ? joined : "统计指标"
+}
 
 function resolveHeaderLabel(payload: QueryResultPayload): string {
   if (payload.mode === "sql") return ENTITY_MODE_LABELS["sql:sql"]
@@ -204,7 +545,10 @@ function formatRate(value: number): string {
 
 function unwrapDisplayText(item: unknown): string {
   if (item === null || item === undefined) return ""
-  if (typeof item === "string") return item.trim()
+  if (typeof item === "string") {
+    const trimmed = item.trim()
+    return INTERNAL_NODE_ID_RE.test(trimmed) ? "" : trimmed
+  }
   if (typeof item === "number") {
     return Number.isInteger(item) ? String(item) : String(Number(item.toFixed(2)))
   }
@@ -213,7 +557,10 @@ function unwrapDisplayText(item: unknown): string {
     const record = item as Record<string, unknown>
     const raw = record.name ?? record.userName ?? record.label ?? record.title ?? record.value
     if (raw === null || raw === undefined) return ""
-    if (typeof raw === "string") return raw.trim()
+    if (typeof raw === "string") {
+      const trimmed = raw.trim()
+      return INTERNAL_NODE_ID_RE.test(trimmed) ? "" : trimmed
+    }
     if (typeof raw === "number") {
       return Number.isInteger(raw) ? String(raw) : String(Number(raw.toFixed(2)))
     }
@@ -254,36 +601,50 @@ function formatRootFolderFileCounts(value: unknown): string {
 
 function formatGroupLabel(value: string): string {
   const trimmed = value.trim()
-  if (!trimmed) return ""
+  if (!trimmed || INTERNAL_NODE_ID_RE.test(trimmed)) return ""
   if (trimmed === "true") return "是"
   if (trimmed === "false") return "否"
   if (trimmed.includes(" / ")) {
-    return trimmed
+    const parts = trimmed
       .split(" / ")
       .map((segment) => {
         const part = segment.trim()
+        if (!part || INTERNAL_NODE_ID_RE.test(part)) return ""
         if (part === "true") return "是"
         if (part === "false") return "否"
         return part
       })
-      .join(" / ")
+      .filter(Boolean)
+    return parts.join(" / ")
   }
   return trimmed
 }
 
 function formatCellValue(key: string, value: unknown, isSqlMode = false): string {
   if (value === null || value === undefined || value === "") return "—"
+  if (typeof value === "string" && INTERNAL_NODE_ID_RE.test(value.trim())) return "—"
   if (typeof value === "boolean") return value ? "是" : "否"
-  if ((key === "owners" || key === "managers") && Array.isArray(value)) return formatOwnerNames(value) || "—"
-  if (key === "constructionStage" && typeof value === "string") return formatConstructionStage(value) || "—"
-  if (key === "rootFolderFileCounts" && typeof value === "object" && !Array.isArray(value)) {
+  if ((key === "owners" || key === "managers" || key === "负责人") && Array.isArray(value)) {
+    return formatOwnerNames(value) || "—"
+  }
+  if ((key === "constructionStage" || key === "建设阶段") && typeof value === "string") {
+    return formatConstructionStage(value) || "—"
+  }
+  if (
+    (key === "rootFolderFileCounts" || key === "目录资源") &&
+    typeof value === "object" &&
+    !Array.isArray(value)
+  ) {
     return formatRootFolderFileCounts(value) || "—"
   }
-  if ((key === "label" || key === "key") && typeof value === "string") {
+  if ((key === "label" || key === "key" || key === "维度") && typeof value === "string") {
     return formatGroupLabel(value) || "—"
   }
   if (typeof value === "number") {
-    if (!isSqlMode && (key.endsWith("Rate") || key === "matchedShareOfVisibleCourses")) {
+    if (
+      !isSqlMode &&
+      (key.endsWith("Rate") || key.endsWith("率") || key === "matchedShareOfVisibleCourses")
+    ) {
       return formatRate(value)
     }
     if (Number.isInteger(value)) return String(value)
@@ -301,13 +662,23 @@ function isNumericValue(
   rows: Array<Record<string, unknown>>,
   isSqlMode = false
 ): boolean {
-  if (!isSqlMode && (key.endsWith("Count") || key.endsWith("Rate") || key.endsWith("Score") || key === "count")) {
+  if (
+    !isSqlMode &&
+    (key.endsWith("Count") ||
+      key.endsWith("Rate") ||
+      key.endsWith("Score") ||
+      key.endsWith("数") ||
+      key.endsWith("率") ||
+      key === "count")
+  ) {
     return true
   }
   for (const row of rows) {
     const val = row[key]
     if (val === null || val === undefined || val === "") continue
-    return typeof val === "number"
+    if (typeof val === "number") return true
+    if (typeof val === "string") return NUMERIC_STRING_RE.test(val.trim())
+    return false
   }
   return false
 }
@@ -316,14 +687,19 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
   if (!appliedFilters) return []
   const tags: string[] = []
   for (const [key, value] of Object.entries(appliedFilters)) {
-    if (SKIPPED_FILTER_KEYS.has(key)) continue
+    const cleanedKey = key.trim().replace(/`/g, "")
+    if (!cleanedKey || SKIPPED_FILTER_KEYS.has(cleanedKey) || isIdOrTechnicalColumn(cleanedKey)) {
+      continue
+    }
     if (value === null || value === undefined || value === "") continue
+    if (typeof value === "string" && INTERNAL_NODE_ID_RE.test(value.trim())) continue
     if (Array.isArray(value) && value.length === 0) continue
 
-    const label = FILTER_LABELS[key]
+    const label =
+      FILTER_LABELS[cleanedKey] || (/[\u4e00-\u9fff]/.test(cleanedKey) ? cleanedKey : "")
     if (!label) continue
 
-    if (key === "constructionStage") {
+    if (cleanedKey === "constructionStage" || cleanedKey === "建设阶段") {
       if (typeof value === "string") {
         tags.push(`${label}: ${formatConstructionStage(value)}`)
       } else if (Array.isArray(value)) {
@@ -334,7 +710,13 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
       }
       continue
     }
-    if ((key === "requiredResourceFolders" || key === "missingResourceFolders") && Array.isArray(value)) {
+    if (
+      (cleanedKey === "requiredResourceFolders" ||
+        cleanedKey === "missingResourceFolders" ||
+        cleanedKey === "包含资源目录" ||
+        cleanedKey === "缺少资源目录") &&
+      Array.isArray(value)
+    ) {
       const names = value.map(unwrapDisplayText).filter(Boolean)
       if (names.length > 0) {
         tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
@@ -357,16 +739,32 @@ function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[]
 
 function getColumnsForGroups(groups: Array<Record<string, unknown>>): string[] {
   const cols: string[] = []
+  const hasDim = groups.some(
+    (g) => g["维度"] !== undefined && g["维度"] !== null && g["维度"] !== ""
+  )
   const hasLabel = groups.some((g) => g.label !== undefined && g.label !== null && g.label !== "")
-  cols.push(hasLabel ? "label" : "key")
+  if (hasDim) {
+    cols.push("维度")
+  } else if (hasLabel) {
+    cols.push("label")
+  }
   if (groups.some((g) => g.count !== undefined)) {
     cols.push("count")
   }
   const seen = new Set(cols)
   for (const group of groups) {
     for (const [key, val] of Object.entries(group)) {
-      if (key === "key" || key === "label" || key === "dimensions" || seen.has(key)) continue
-      if (typeof val === "number") {
+      if (
+        key === "key" ||
+        key === "label" ||
+        key === "维度" ||
+        key === "dimensions" ||
+        seen.has(key)
+      ) {
+        continue
+      }
+      if (isIdOrTechnicalColumn(key)) continue
+      if (typeof val === "number" || typeof val === "string") {
         seen.add(key)
         cols.push(key)
       }
@@ -383,12 +781,12 @@ function getColumnsForRows(
     const ordered: string[] = []
     const seen = new Set<string>()
     for (const col of payload.columns) {
-      if (typeof col === "string" && col.length > 0 && !seen.has(col)) {
+      if (typeof col === "string" && col.length > 0 && !seen.has(col) && !isIdOrTechnicalColumn(col)) {
         seen.add(col)
         ordered.push(col)
       }
     }
-    if (ordered.length > 0) return ordered
+    return ordered
   }
   const allKeys: string[] = []
   const seen = new Set<string>()
@@ -396,31 +794,35 @@ function getColumnsForRows(
     for (const key of Object.keys(row)) {
       if (!seen.has(key)) {
         seen.add(key)
-        allKeys.push(key)
+        if (!isIdOrTechnicalColumn(key)) {
+          allKeys.push(key)
+        }
       }
     }
   }
-  const hiddenKeys = new Set<string>()
-  for (const [idKey, nameKey] of ID_NAME_PAIRS) {
-    if (seen.has(idKey) && seen.has(nameKey)) {
-      hiddenKeys.add(idKey)
-    }
-  }
-  if (seen.has("id") && (seen.has("courseName") || seen.has("taskTitle") || seen.has("operation"))) {
-    hiddenKeys.add("id")
-  }
-  if (seen.has("opcode") && seen.has("operation")) {
-    hiddenKeys.add("opcode")
-  }
-  return allKeys.filter((key) => !hiddenKeys.has(key))
+  return allKeys
+}
+
+function sanitizeWarningMessage(message: string): string {
+  return message
+    .replace(/\bmatchedShareOfVisibleCourses\b/g, "占可见课程比例")
+    .replace(/\bscanTruncated\b/g, "扫描上限")
+    .replace(/\bsummary\b/gi, "汇总")
+    .replace(/\blimit\b/gi, "数量上限")
+    .replace(/\bEXPLAIN\b/gi, "查询校验")
+    .replace(/\bSQL\b/gi, "数据查询")
+    .replace(/\bDSL\b/gi, "统计规则")
+    .replace(/\bMCP\b/gi, "数据服务")
+    .replace(/\s+/g, " ")
+    .trim()
 }
 
 function getWarningMessages(payload: QueryResultPayload): string[] {
   const result = new Set<string>()
   if (Array.isArray(payload.warnings)) {
     for (const w of payload.warnings) {
-      const trimmed = typeof w === "string" ? w.trim() : ""
-      if (trimmed) result.add(trimmed)
+      const sanitized = typeof w === "string" ? sanitizeWarningMessage(w.trim()) : ""
+      if (sanitized) result.add(sanitized)
     }
   }
   if (payload.scanTruncated && !Array.from(result).some((m) => m.includes("扫描") || m.includes("上限"))) {
@@ -466,8 +868,18 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
 
   const summaryEntries =
     tableRows.length === 0 && payload.summary
-      ? Object.entries(payload.summary).filter(([, val]) => val !== null && val !== undefined && val !== "")
+      ? Object.entries(payload.summary).filter(
+          ([key, val]) =>
+            !isIdOrTechnicalColumn(key) && val !== null && val !== undefined && val !== ""
+        )
       : []
+
+  if (
+    (tableRows.length === 0 && summaryEntries.length === 0) ||
+    (tableRows.length > 0 && columns.length === 0 && summaryEntries.length === 0)
+  ) {
+    return null
+  }
 
   const sqlCountText = isSqlMode
     ? `返回 ${rows.length} 行${payload.truncated ? "（已截断）" : ""}`
@@ -545,7 +957,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
                         numeric ? "text-right" : "text-left"
                       }`}
                     >
-                      {COLUMN_LABELS[col] || col}
+                      {translateColumnLabel(col)}
                     </th>
                   )
                 })}
@@ -553,10 +965,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
             </thead>
             <tbody className="divide-y divide-border/40">
               {tableRows.map((row, rowIndex) => (
-                <tr
-                  key={isSqlMode ? rowIndex : String(row.key ?? row.id ?? row.courseId ?? rowIndex)}
-                  className="hover:bg-muted/20"
-                >
+                <tr key={rowIndex} className="hover:bg-muted/20">
                   {columns.map((col) => {
                     const numeric = isNumericValue(col, tableRows, isSqlMode)
                     const formatted = formatCellValue(col, row[col], isSqlMode)
@@ -583,7 +992,7 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
           {summaryEntries.map(([key, val]) => (
             <div key={key} className="bg-card px-3 py-2 min-w-0">
               <div className="text-[11px] text-muted-foreground truncate">
-                {COLUMN_LABELS[key] || key}
+                {translateColumnLabel(key)}
               </div>
               <div className="mt-0.5 text-sm font-medium text-foreground tabular-nums truncate">
                 {formatCellValue(key, val, isSqlMode)}

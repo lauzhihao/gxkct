@@ -297,25 +297,25 @@ function formatStatusIndicator(status: StatusEventMessage): string {
   const event = String(status.event ?? "")
   const node = String(status.node ?? "")
   const tool = status.tool?.trim()
-  const displayName = tool ? (TOOL_NAME_MAP[tool] || tool) : ""
+  const displayName = tool ? (TOOL_NAME_MAP[tool] || "") : ""
 
   if (event === "call") {
-    return displayName ? `正在调用 ${displayName}...` : "正在调用工具..."
+    return displayName ? `正在调用 ${displayName}...` : "正在整理数据..."
   }
   if (event === "result") {
-    return displayName ? `${displayName} 执行完成` : "工具执行完成"
+    return displayName ? `${displayName} 执行完成` : "数据整理完成"
   }
   if (node === "tools" && event === "start") {
-    return "正在执行工具链..."
+    return "正在整理数据..."
   }
   if (node === "tools" && event === "end") {
-    return "工具链执行完成"
+    return "数据整理完成"
   }
   if (event === "start") {
-    return node ? `正在执行 ${node}...` : "正在执行任务..."
+    return "正在处理中..."
   }
   if (event === "end") {
-    return node ? `${node} 执行完成` : "任务执行完成"
+    return "处理完成"
   }
 
   return "正在处理中..."

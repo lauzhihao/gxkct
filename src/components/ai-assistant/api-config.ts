@@ -69,9 +69,9 @@ export const TOOL_NAME_MAP: Record<string, string> = {
   mcp_get_construction_activity: "查询建设动态",
   mcp_get_course_details: "查询课程详情",
   mcp_get_major_or_course_matrix: "查询矩阵摘要",
-  mcp_run_semantic_query: "执行智能数据查询",
-  mcp_run_readonly_sql: "执行只读数据查询",
-  mcp_get_data_schema: "查看数据模型",
+  mcp_run_semantic_query: "统计教学数据",
+  mcp_run_readonly_sql: "查询教学数据",
+  mcp_get_data_schema: "核对数据口径",
 }
 
 /**
@@ -228,13 +228,13 @@ export function getToolStatusText(toolStatus: ToolStatus): string {
 
   // tools 节点（工具执行容器）
   if (node === "tools") {
-    if (event === "start") return "正在执行工具..."
-    if (event === "end") return "工具执行完成"
+    if (event === "start") return "正在整理数据..."
+    if (event === "end") return "数据整理完成"
   }
 
   // tool 节点（具体工具）
   if (node === "tool" && tool) {
-    const toolName = TOOL_NAME_MAP[tool] || tool
+    const toolName = TOOL_NAME_MAP[tool] || "数据查询"
 
     if (event === "call") {
       // 根据不同工具提取关键参数
