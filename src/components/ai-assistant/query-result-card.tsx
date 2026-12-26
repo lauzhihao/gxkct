@@ -250,12 +250,34 @@ function formatRootFolderFileCounts(value: unknown): string {
     .join("、")
 }
 
+function formatGroupLabel(value: string): string {
+  const trimmed = value.trim()
+  if (!trimmed) return ""
+  if (trimmed === "true") return "是"
+  if (trimmed === "false") return "否"
+  if (trimmed.includes(" / ")) {
+    return trimmed
+      .split(" / ")
+      .map((segment) => {
+        const part = segment.trim()
+        if (part === "true") return "是"
+        if (part === "false") return "否"
+        return part
+      })
+      .join(" / ")
+  }
+  return trimmed
+}
+
 function formatCellValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—"
   if (typeof value === "boolean") return value ? "是" : "否"
   if (key === "owners" || key === "managers") return formatOwnerNames(value) || "—"
   if (key === "constructionStage") return formatConstructionStage(value) || "—"
   if (key === "rootFolderFileCounts") return formatRootFolderFileCounts(value) || "—"
+  if ((key === "label" || key === "key") && typeof value === "string") {
+    return formatGroupLabel(value) || "—"
+  }
   if (typeof value === "number") {
     if (key.endsWith("Rate") || key === "matchedShareOfVisibleCourses") {
       return formatRate(value)
@@ -387,8 +409,17 @@ function getWarningMessages(payload: QueryResultPayload): string[] {
     !payload.scanTruncated &&
     !Array.from(result).some((m) => m.includes("截断") || m.includes("上限") || m.includes("仅显示"))
   ) {
-    const shown = payload.returnedCount ?? payload.rows?.length ?? payload.groups?.length ?? 0
-    result.add(`仅展示前 ${shown} 条，共命中 ${payload.totalMatched ?? shown} 条。`)
+    const groups = Array.isArray(payload.groups) ? payload.groups : []
+    const rows = Array.isArray(payload.rows) ? payload.rows : []
+    const actualShown =
+      payload.mode === "aggregate" && groups.length > 0
+        ? groups.length
+        : rows.length > 0
+          ? rows.length
+          : (payload.returnedCount ?? 0)
+    if (payload.totalMatched === undefined || actualShown < payload.totalMatched) {
+      result.add(`仅展示前 ${actualShown} 条，共命中 ${payload.totalMatched ?? actualShown} 条。`)
+    }
   }
   return Array.from(result)
 }
