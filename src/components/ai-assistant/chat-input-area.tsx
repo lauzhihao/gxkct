@@ -20,7 +20,6 @@ import type { RegenerateTag } from "@/components/canvas-elements"
 
 const TEXTAREA_BASE_HEIGHT = 40
 const TEXTAREA_MAX_HEIGHT = 168
-const TEXTAREA_EXPANDED_THRESHOLD = 46
 const TEXTAREA_MAX_LENGTH = 10000
 
 /**
@@ -112,28 +111,36 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
         }
       }
 
+      const computed = window.getComputedStyle(textarea)
+      const baseHeight = parseFloat(computed.minHeight) || TEXTAREA_BASE_HEIGHT
+      const maxHeight = parseFloat(computed.maxHeight) || TEXTAREA_MAX_HEIGHT
+      const lineHeight = parseFloat(computed.lineHeight) || 24
+      const expandedThreshold = baseHeight + lineHeight * 0.4
+
       if (inputMessageRef.current.length === 0) {
-        textarea.style.height = `${TEXTAREA_BASE_HEIGHT}px`
+        textarea.style.height = ""
         textarea.style.overflowY = "hidden"
         emitExpanded(false)
         return
       }
 
       const prevScrollTop = textarea.scrollTop
+      textarea.style.minHeight = "0px"
       textarea.style.height = "0px"
       textarea.style.overflowY = "hidden"
       const rawScrollHeight = textarea.scrollHeight
+      textarea.style.minHeight = ""
       const nextHeight = Math.min(
-        Math.max(rawScrollHeight, TEXTAREA_BASE_HEIGHT),
-        TEXTAREA_MAX_HEIGHT
+        Math.max(rawScrollHeight, baseHeight),
+        maxHeight
       )
       textarea.style.height = `${nextHeight}px`
-      const isOverflowing = rawScrollHeight > TEXTAREA_MAX_HEIGHT
+      const isOverflowing = rawScrollHeight > maxHeight + 1
       textarea.style.overflowY = isOverflowing ? "auto" : "hidden"
       if (isOverflowing) {
         textarea.scrollTop = prevScrollTop
       }
-      emitExpanded(rawScrollHeight > TEXTAREA_EXPANDED_THRESHOLD)
+      emitExpanded(rawScrollHeight > expandedThreshold)
     }, [])
 
     useLayoutEffect(() => {
@@ -236,7 +243,11 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
         {/* 输入框区域 */}
         <div ref={wrapperRef} className="relative">
           <div className="ai-assistant-border-wrapper">
-            <div className="ai-assistant-border-surface flex items-end gap-1.5 pr-1.5">
+            <div
+              className={`ai-assistant-border-surface flex gap-1.5 pr-1.5 ${
+                isInputExpanded ? "items-end" : "items-center"
+              }`}
+            >
               <label htmlFor={textareaId} className="sr-only">
                 输入消息
               </label>
@@ -265,7 +276,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
                   }
                 }}
                 placeholder={placeholder || "询问任何问题"}
-                className="ai-assistant-textarea block flex-1 min-w-0 resize-none box-border bg-transparent pl-3.5 pr-1 py-2 text-base sm:text-sm leading-6 min-h-[40px] max-h-[168px] overflow-y-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="ai-assistant-textarea block flex-1 min-w-0 resize-none box-border bg-transparent pl-3.5 pr-1 py-2 text-base leading-6 min-h-[2.5rem] max-h-[10.5rem] overflow-y-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               />
 
               {/* 发送/停止按钮 */}

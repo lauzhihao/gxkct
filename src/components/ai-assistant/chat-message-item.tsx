@@ -126,7 +126,6 @@ function AssistantMessage({
   isThinkingExpanded,
   onThinkingToggle,
   greetingForMessage,
-  isLastAssistantMessage,
   onSelectCanvasElement,
   elementLoadingStates,
   deletedElementIds,
@@ -151,7 +150,8 @@ function AssistantMessage({
         : message.generationStatus === "cancelled"
           ? { label: "已取消", className: "bg-muted text-muted-foreground" }
           : null
-  const showThinkingBlock = isLastAssistantMessage && !isStreaming && !!thinkingContent
+  const hasQueryResults = Boolean(queryResultsToRender && queryResultsToRender.length > 0)
+  const showThinkingBlock = Boolean(thinkingContent) || hasQueryResults
   const shouldShowSingleIndicator = isStreaming && preContentIndicatorVisible
 
   const handleToggleThinking = () => {
@@ -202,8 +202,22 @@ function AssistantMessage({
             )}
           </button>
           {isThinkingExpanded && (
-            <div className="mt-2 pl-4 border-l-2 border-primary/30 text-muted-foreground/80 text-[11px] leading-relaxed max-h-32 min-w-0 max-w-full overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words">
-              {thinkingContent}
+            <div className="mt-2 space-y-2 min-w-0 max-w-full">
+              {thinkingContent && (
+                <div className="pl-4 border-l-2 border-primary/30 text-muted-foreground/80 text-[11px] leading-relaxed max-h-32 min-w-0 max-w-full overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words">
+                  {thinkingContent}
+                </div>
+              )}
+              {hasQueryResults && queryResultsToRender && (
+                <div className="space-y-2 min-w-0 max-w-full">
+                  {queryResultsToRender.map((item, idx) => (
+                    <QueryResultCard
+                      key={`${message.id}-qr-${item.tool ?? item.entity ?? "q"}-${idx}`}
+                      payload={item}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -217,18 +231,6 @@ function AssistantMessage({
           isDeleted={deletedElementIds?.has(message.linkedElement.elementId) ?? false}
           onSelect={handleSelectCanvasElement}
         />
-      )}
-
-      {/* 确定性结构化查询结果卡片（表格与溯源头） */}
-      {queryResultsToRender && queryResultsToRender.length > 0 && (
-        <div className="space-y-2 min-w-0 max-w-full">
-          {queryResultsToRender.map((item, idx) => (
-            <QueryResultCard
-              key={`${message.id}-qr-${item.tool ?? item.entity ?? "q"}-${idx}`}
-              payload={item}
-            />
-          ))}
-        </div>
       )}
 
       {/* 消息内容 */}

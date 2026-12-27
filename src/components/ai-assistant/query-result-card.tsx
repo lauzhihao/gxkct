@@ -473,67 +473,6 @@ const APPLY_STATUS_LABELS: Record<string, string> = {
   "-9": "已拒绝申请",
 }
 
-const FILTER_LABELS: Record<string, string> = {
-  keyword: "关键词",
-  ownerName: "负责人",
-  hasKsa: "KSA",
-  hasSyllabus: "大纲",
-  hasLessonPlan: "教案",
-  hasCourseware: "课件",
-  isQualified: "三项达标",
-  hasOwner: "有负责人",
-  constructionStage: "建设阶段",
-  requiredResourceFolders: "包含资源目录",
-  missingResourceFolders: "缺少资源目录",
-  basicInfoComplete: "基本信息完整",
-  positionFilled: "定位",
-  introductionFilled: "简介",
-  criterionFilled: "考核标准",
-  periodFilled: "学时",
-  hasMajorMatrix: "专业矩阵",
-  hasCourseMatrix: "课程矩阵",
-  hasProjectMatrix: "项目矩阵",
-  hasResources: "资源",
-  hasSchoolEvaluation: "学校评价",
-  lineageInBaseSemester: "沿袭自对比学期",
-  noUpdateTime: "无更新时间",
-  minFileCount: "最小文件数",
-  maxFileCount: "最大文件数",
-  minScore: "最低分",
-  maxScore: "最高分",
-  updatedBeforeDays: "未更新天数>",
-  updatedWithinDays: "近几天更新",
-  updatedAfter: "起始时间",
-  updatedBefore: "截止时间",
-  filterGroupCount: "组合条件数",
-}
-
-const SKIPPED_FILTER_KEYS = new Set([
-  "limitClamped",
-  "scanTruncated",
-  "userId",
-  "authToken",
-  "token",
-  "permissionId",
-  "limit",
-  "sortBy",
-  "sortOrder",
-  "collegeId",
-  "semesterId",
-  "baseSemesterId",
-  "filterGroups",
-  "departmentIds",
-  "majorIds",
-  "courseIds",
-  "taskId",
-  "opcodes",
-  "entity",
-  "mode",
-  "groupBy",
-  "groupby",
-  "metrics",
-])
-
 function splitIdentifierTokens(name: string): string[] {
   return name
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -821,78 +760,6 @@ function isNumericValue(
   return false
 }
 
-const STAT_METRIC_KEY_RE = /^统计指标(?:\(\d+\))?$/
-
-function getActiveFilterTags(appliedFilters?: Record<string, unknown>): string[] {
-  if (!appliedFilters) return []
-  const tags: string[] = []
-  for (const [key, value] of Object.entries(appliedFilters)) {
-    const cleanedKey = key.trim().replace(/`/g, "")
-    if (
-      !cleanedKey ||
-      SKIPPED_FILTER_KEYS.has(cleanedKey) ||
-      STAT_METRIC_KEY_RE.test(cleanedKey) ||
-      isIdOrTechnicalColumn(cleanedKey)
-    ) {
-      continue
-    }
-    if (value === null || value === undefined || value === "") continue
-    if (Array.isArray(value) && value.length === 0) continue
-
-    const label =
-      FILTER_LABELS[cleanedKey] ||
-      (/[\u4e00-\u9fff]/.test(cleanedKey) ? sanitizeMixedCjkLabel(cleanedKey) : "")
-    if (!label) continue
-
-    if (cleanedKey === "constructionStage" || cleanedKey === "建设阶段") {
-      if (typeof value === "string") {
-        const cleaned = stripEmbeddedIds(value)
-        if (cleaned) {
-          tags.push(`${label}: ${formatConstructionStage(cleaned)}`)
-        }
-      } else if (Array.isArray(value)) {
-        const names = value
-          .map((item) => (typeof item === "string" ? stripEmbeddedIds(item) : ""))
-          .map(formatConstructionStage)
-          .filter(Boolean)
-        if (names.length > 0) {
-          tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
-        }
-      }
-      continue
-    }
-    if (
-      (cleanedKey === "requiredResourceFolders" ||
-        cleanedKey === "missingResourceFolders" ||
-        cleanedKey === "包含资源目录" ||
-        cleanedKey === "缺少资源目录") &&
-      Array.isArray(value)
-    ) {
-      const names = value.map(unwrapDisplayText).filter(Boolean)
-      if (names.length > 0) {
-        tags.push(`${label}: ${names.length <= 3 ? names.join("、") : `${names.length}项`}`)
-      } else {
-        tags.push(`${label}: ${value.length}项`)
-      }
-      continue
-    }
-
-    if (typeof value === "boolean") {
-      tags.push(`${label}: ${value ? "是" : "否"}`)
-    } else if (Array.isArray(value)) {
-      tags.push(`${label}: ${value.length}项`)
-    } else if (typeof value === "string") {
-      const cleaned = stripEmbeddedIds(value)
-      if (cleaned && !INTERNAL_NODE_ID_RE.test(cleaned)) {
-        tags.push(`${label}: ${cleaned}`)
-      }
-    } else if (typeof value === "number") {
-      tags.push(`${label}: ${value}`)
-    }
-  }
-  return tags
-}
-
 function getColumnsForGroups(groups: Array<Record<string, unknown>>): string[] {
   const cols: string[] = []
   const hasDim = groups.some(
@@ -962,78 +829,11 @@ function getColumnsForRows(
   return allKeys
 }
 
-function sanitizeWarningMessage(message: string): string {
-  const cleaned = stripEmbeddedIds(message)
-    .replace(/(?<![A-Za-z0-9_])is_deleted\s*=\s*\d+(?![A-Za-z0-9_])/gi, "删除标记")
-    .replace(/(?<![A-Za-z0-9_])deleted\s*=\s*\d+(?![A-Za-z0-9_])/gi, "删除标记")
-    .replace(/(?<![A-Za-z0-9_])status\s*=\s*\d+(?![A-Za-z0-9_])/gi, "状态条件")
-    .replace(/(?<![A-Za-z0-9_])matchedShareOfVisibleCourses(?![A-Za-z0-9_])/g, "占可见课程比例")
-    .replace(/(?<![A-Za-z0-9_])scanTruncated(?![A-Za-z0-9_])/g, "扫描上限")
-    .replace(/(?<![A-Za-z0-9_])returnedCount(?![A-Za-z0-9_])/g, "返回数量")
-    .replace(/(?<![A-Za-z0-9_])collegeId(?![A-Za-z0-9_])/gi, "学校范围")
-    .replace(/(?<![A-Za-z0-9_])semesterId(?![A-Za-z0-9_])/gi, "学期范围")
-    .replace(/(?<![A-Za-z0-9_])executedTables(?![A-Za-z0-9_])/gi, "数据表")
-    .replace(/(?<![A-Za-z0-9_])scopeMode(?![A-Za-z0-9_])/gi, "统计范围")
-    .replace(/(?<![A-Za-z0-9_])explainGuard(?![A-Za-z0-9_])/gi, "查询校验")
-    .replace(/(?<![A-Za-z0-9_])GROUP\s+BY(?![A-Za-z0-9_])/gi, "分组统计")
-    .replace(/(?<![A-Za-z0-9_])EXPLAIN(?![A-Za-z0-9_])/gi, "查询校验")
-    .replace(/(?<![A-Za-z0-9_])MySQL(?![A-Za-z0-9_])/gi, "数据库")
-    .replace(/(?<![A-Za-z0-9_])SQL(?![A-Za-z0-9_])/gi, "数据查询")
-    .replace(/(?<![A-Za-z0-9_])DSL(?![A-Za-z0-9_])/gi, "统计规则")
-    .replace(/(?<![A-Za-z0-9_])MCP(?![A-Za-z0-9_])/gi, "数据服务")
-    .replace(/(?<![A-Za-z0-9_])API(?![A-Za-z0-9_])/gi, "接口")
-    .replace(/(?<![A-Za-z0-9_])JSON(?![A-Za-z0-9_])/gi, "数据")
-    .replace(/(?<![A-Za-z0-9_])JOIN(?![A-Za-z0-9_])/gi, "关联")
-    .replace(/(?<![A-Za-z0-9_])NULL(?![A-Za-z0-9_])/gi, "空值")
-    .replace(/(?<![A-Za-z0-9_])limit(?![A-Za-z0-9_])/gi, "数量上限")
-    .replace(/(?<![A-Za-z0-9_])summary(?![A-Za-z0-9_])/gi, "汇总")
-    .replace(/(?<![A-Za-z0-9_])[a-z]+_[a-z0-9_]+(?![A-Za-z0-9_])/gi, "数据项")
-    .replace(/查询校验(?:\s*校验)+/g, "查询校验")
-    .replace(/数据查询(?:\s*查询)+/g, "数据查询")
-    .replace(/\s+/g, " ")
-    .trim()
-
-  if (!cleaned) return ""
-  const leftoverAscii = cleaned.match(/[A-Za-z][A-Za-z0-9_]*/g)
-  if (
-    leftoverAscii &&
-    leftoverAscii.some((token) => !ALLOWED_PROPER_NOUNS.has(token.toLowerCase()))
-  ) {
-    return "部分数据受范围或系统限制，已按当前可用范围返回。"
-  }
-  return cleaned
-}
-
 function getWarningMessages(payload: QueryResultPayload): string[] {
-  const result = new Set<string>()
-  if (Array.isArray(payload.warnings)) {
-    for (const w of payload.warnings) {
-      const sanitized = typeof w === "string" ? sanitizeWarningMessage(w.trim()) : ""
-      if (sanitized) result.add(sanitized)
-    }
+  if (payload.scanTruncated) {
+    return ["数据量达到扫描上限，统计结果可能不完整。"]
   }
-  if (payload.scanTruncated && !Array.from(result).some((m) => m.includes("扫描") || m.includes("上限"))) {
-    result.add("数据量达到扫描上限，统计结果可能不完整。")
-  }
-  if (
-    payload.mode !== "sql" &&
-    payload.truncated &&
-    !payload.scanTruncated &&
-    !Array.from(result).some((m) => m.includes("截断") || m.includes("上限") || m.includes("仅显示"))
-  ) {
-    const groups = Array.isArray(payload.groups) ? payload.groups : []
-    const rows = Array.isArray(payload.rows) ? payload.rows : []
-    const actualShown =
-      payload.mode === "aggregate" && groups.length > 0
-        ? groups.length
-        : rows.length > 0
-          ? rows.length
-          : (payload.returnedCount ?? 0)
-    if (payload.totalMatched === undefined || actualShown < payload.totalMatched) {
-      result.add(`仅展示前 ${actualShown} 条，共命中 ${payload.totalMatched ?? actualShown} 条。`)
-    }
-  }
-  return Array.from(result)
+  return []
 }
 
 export interface QueryResultCardProps {
@@ -1043,7 +843,6 @@ export interface QueryResultCardProps {
 export function QueryResultCard({ payload }: QueryResultCardProps) {
   const captionId = useId()
   const title = resolveHeaderLabel(payload)
-  const filterTags = getActiveFilterTags(payload.appliedFilters)
   const warnings = getWarningMessages(payload)
 
   const isSqlMode = payload.mode === "sql"
@@ -1101,14 +900,6 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
             占比 {shareText}
           </span>
         )}
-        {filterTags.map((tag) => (
-          <span
-            key={tag}
-            className="inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-[11px] text-primary whitespace-nowrap"
-          >
-            {tag}
-          </span>
-        ))}
       </div>
 
       {warnings.length > 0 && (

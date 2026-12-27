@@ -478,7 +478,7 @@ export function AiAssistantDrawer({
   const [streamingThinking, setStreamingThinking] = useState("")
   const [streamingQueryResults, setStreamingQueryResults] = useState<QueryResultPayload[]>([])
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null)
-  const [isThinkingExpanded, setIsThinkingExpanded] = useState(false)
+  const [expandedThinkingIds, setExpandedThinkingIds] = useState<Set<string>>(() => new Set())
   const [streamingIndicatorText, setStreamingIndicatorText] = useState(INDICATOR_DEFAULT_TEXT)
   const [isPreContentIndicatorVisible, setIsPreContentIndicatorVisible] = useState(false)
   const streamingControllerRef = useRef<AbortController | null>(null)
@@ -541,19 +541,15 @@ export function AiAssistantDrawer({
     }
   }, [])
 
-  // [MOD] 流式输出时自动展开思考区域，完成后自动收起
+  // [MOD] 流式输出时保持思考过程默认收起，仅维护指示器生命周期
   const prevStreamingMessageIdRef = useRef<string | null>(null)
   useEffect(() => {
     const wasStreaming = prevStreamingMessageIdRef.current !== null
     const isStreaming = streamingMessageId !== null
 
     if (!wasStreaming && isStreaming) {
-      // 开始流式输出时展开
-      setIsThinkingExpanded(true)
       beginStreamingIndicator()
     } else if (wasStreaming && !isStreaming) {
-      // 流式输出完成时收起
-      setIsThinkingExpanded(false)
       resetStreamingIndicator()
     }
 
@@ -917,6 +913,7 @@ export function AiAssistantDrawer({
       setStreamingText("")
       setStreamingThinking("")
       setStreamingQueryResults([])
+      setExpandedThinkingIds(new Set())
 
       // 5. 重置其他状态
       setIsRegenerating(false)
@@ -1157,6 +1154,7 @@ export function AiAssistantDrawer({
     setStreamingText("")
     setStreamingThinking("")
     setStreamingQueryResults([])
+    setExpandedThinkingIds(new Set())
     setIsCanvasExpanded(false)
     setIsChatPaneCollapsed(false)
     hasTriggeredExpandRef.current = false
@@ -1275,6 +1273,7 @@ export function AiAssistantDrawer({
     setRegenerateTag(null)
     setDeletedElementIds(new Set())
     setElementLoadingStates(new Map())
+    setExpandedThinkingIds(new Set())
     setStreamingMessageId(null)
     setStreamingText("")
     setStreamingThinking("")
@@ -1750,7 +1749,12 @@ export function AiAssistantDrawer({
     setStreamingText("")
     setStreamingThinking("")
     setStreamingQueryResults([])
-    setIsThinkingExpanded(false)
+    setExpandedThinkingIds((prev) => {
+      if (!prev.has(aiMessageId)) return prev
+      const next = new Set(prev)
+      next.delete(aiMessageId)
+      return next
+    })
 
     // 重置 AbortController（使用 useSSEStream 提供的方法）
     streamingControllerRef.current?.abort()
@@ -2566,7 +2570,12 @@ export function AiAssistantDrawer({
     setStreamingText("")
     setStreamingThinking("")
     setStreamingQueryResults([])
-    setIsThinkingExpanded(false)
+    setExpandedThinkingIds((prev) => {
+      if (!prev.has(aiMessageId)) return prev
+      const next = new Set(prev)
+      next.delete(aiMessageId)
+      return next
+    })
 
     // 重置 AbortController（使用 useSSEStream 提供的方法）
     streamingControllerRef.current?.abort()
@@ -3140,8 +3149,18 @@ export function AiAssistantDrawer({
                           streamingText={isCurrentStreaming ? streamingText : undefined}
                           streamingThinking={isCurrentStreaming ? streamingThinking : undefined}
                           streamingQueryResults={isCurrentStreaming ? streamingQueryResults : undefined}
-                          isThinkingExpanded={isThinkingExpanded}
-                          onThinkingToggle={() => setIsThinkingExpanded(!isThinkingExpanded)}
+                          isThinkingExpanded={expandedThinkingIds.has(message.id)}
+                          onThinkingToggle={() => {
+                            setExpandedThinkingIds((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(message.id)) {
+                                next.delete(message.id)
+                              } else {
+                                next.add(message.id)
+                              }
+                              return next
+                            })
+                          }}
                           greetingForMessage={greetingForMessage}
                           userName={resolvedUserName}
                           isCanvasExpanded={isCanvasExpanded}
