@@ -1094,7 +1094,11 @@ export function QueryResultCard({ payload }: QueryResultCardProps) {
         {hasCounts && (
           <span className="tabular-nums text-muted-foreground whitespace-nowrap">
             命中 {payload.totalMatched ?? 0} / 可见 {payload.totalVisibleCourses ?? 0}
-            {shareText ? ` · ${shareText}` : ""}
+          </span>
+        )}
+        {shareText && (
+          <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
+            占比 {shareText}
           </span>
         )}
         {filterTags.map((tag) => (
