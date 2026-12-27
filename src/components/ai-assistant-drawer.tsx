@@ -3,9 +3,9 @@
 import "./ai-assistant.css"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import Image from "next/image"
-import { Plus, Copy, Check, FileText } from "lucide-react"
+import { Plus, Copy, Check, FileText, X } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet"
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -104,6 +104,9 @@ const CANVAS_TO_FLOW_TYPE: Record<CanvasComponentType, string> = {
   [CanvasComponentType.PROJECT_MATRIX]: "projectMatrix",
   [CanvasComponentType.COURSE_REPORT]: "courseReport",
 }
+
+const AI_ASSISTANT_LOGO_SRC =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAqCAMAAAAqEZ1jAAAAAXNSR0IArs4c6QAAAAlwSFlzAAAhOAAAITgBRZYxYAAAAKJQTFRFAAAAenb/RpP/k2j/XXf7cXX6P5z7i2n8W3j7ZHP7jmn9VID7Qpf8jWn8Xnr6iWr8YHb7i2n8RJb9dWz8WXr8mWj9RpP8W3n8bW/8l2j+QJz9Q5f9ToT8fWv9ZW/8lWj9VID8YnX7Pp79QZr9pWb+RJT8m2f9k2j9SYz8jWn9hmr8UIT8fmv8VX78Xnn7d2z8ZHT7WHr7bm77Xnb7Z3D7YHH7RJOQRAAAACJ0Uk5TABAgICAwQEBAWF5gZXBwgICbn5+fo7+/vsLP39/f3urv73XwOA8AAAKfSURBVHja7dbJcuIwFIXhIzCxMTMNcdwMDoMZY4NxeP9X66srEckYQlPVvcvPBhZ8dVSIAvz03xNV/Luq4Xq9Hgo8nfDqjXq97hS1yXZNhXg2Z3o+f1KnLqx62y17Pp5smp+158EUaW6I52rkxLF3eoNpt1Ne+bR+Fd8U5Oc8Px6P5M0Evgq11ytpy0jgbk6e5cSxd2pb7yKOikpTouWyhbsNMsnpefZpOzsCI7c8brkM74/LqFSC7HkwVTu9lsB14ZJy745LlDdV5+3iQTXC7s9z3pNEggOh9s3woOFqJT2BmzUSLnMQEEeeh2+rkraiOrjZeL+XXEBwyp71Ybg+hWL+iltGt8ftKQI9QMzSlDxz9VofssIMdxitdJEvbo3jxqAGKXtt6N4OkpvgkmiFa50Ch1UU8zab/Ya4Br/IUnnewHCHg+FEh7/ExUIXdq+KG4N7z3hfzXDkaa5FmGpdMENrYWWjaoDrJtJLu4ajFFfbUduryN1ue4brb2KpjSvgvETe53R24U6Ggz+RYJnsCTMujmMJ9qELErkv9y7cyXAGtNCoI2Dqx9ymAl1bcYMLJ2NO5fZ2dmHLxiBGrJlxEAl7M1HkTFUzseeiWHOxYK+CrwLltRX3qTk7/4PbTXDdaBHLxytMdcllaaA56U1RSEyU56M0jotfYBLvynM091ni0GGtPO73nLkR7AaK6yqOKnG1g+wXrnqZz9nrw87bszdjjn/dDGffbgdX9YmT4HykaoLTp/UABGfyypx7a1yFNb0wpl7BddW8geSO5JU5TE63xhmOPb2uok8reN1Nrn4qjQNBlmfdvkB5beaoMgdP4LpFgbNuX3svtSwABoZ7WPOKa0Inxgl7DurMdfFXVV7savjK8WQ1/cz5+Q9e7A/jUZeiPQO0fwAAAABJRU5ErkJggg=="
 
 const INDICATOR_DEFAULT_TEXT = "正在准备响应..."
 const INDICATOR_UPDATE_THROTTLE_MS = 220
@@ -438,6 +441,7 @@ export function AiAssistantDrawer({
   const [isThinkingExpanded, setIsThinkingExpanded] = useState(false)
   const [streamingIndicatorText, setStreamingIndicatorText] = useState(INDICATOR_DEFAULT_TEXT)
   const [isPreContentIndicatorVisible, setIsPreContentIndicatorVisible] = useState(false)
+  const streamingControllerRef = useRef<AbortController | null>(null)
   const hasReceivedContentChunkRef = useRef(false)
   const indicatorMetaRef = useRef<{ source: IndicatorSource; text: string; updatedAt: number }>({
     source: "thinking",
@@ -818,7 +822,7 @@ export function AiAssistantDrawer({
       const courseWelcomeMessage: ChatMessage = {
         id: `welcome_${Date.now()}`,
         role: "assistant",
-        content: "你好，我是课程通 AI 助理，可以帮助你分析课程结构，优化课程信息，更新三级矩阵。",
+        content: "你好，我是课程通 AI 助理，可协助分析课程结构、优化课程信息与更新三级矩阵。",
         timestamp: Date.now(),
       }
       const newMessages = [courseWelcomeMessage]
@@ -949,7 +953,6 @@ export function AiAssistantDrawer({
     resetController: resetSSEController,
       } = useSSEStream({})
 
-  const streamingControllerRef = useRef<AbortController | null>(null)
   const scrollViewportRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -1059,16 +1062,17 @@ export function AiAssistantDrawer({
         return null
       }
 
-      const { uploadUrl, ossKey: returnedOssKey, headers } = presignResponse.data
-      // 优先使用后端返回的ossKey，否则使用我们生成的fileName
-      const finalOssKey = returnedOssKey || fileName
+      const { uploadUrl, ossKey: returnedOssKey, uploadPath, headers, uploadHeaders } = presignResponse.data
+      // 优先使用后端返回的 ossKey / uploadPath，否则使用我们生成的 fileName
+      const finalOssKey = returnedOssKey || uploadPath || fileName
+      const signedHeaders = headers || uploadHeaders
 
       // 上传文件到OSS
       const uploadResponse = await fetch(uploadUrl, {
         method: "PUT",
         headers: {
           "Content-Type": file.type || "application/octet-stream",
-          ...headers,
+          ...signedHeaders,
         },
         body: file,
       })
@@ -1105,13 +1109,14 @@ export function AiAssistantDrawer({
     // 只在消息数量增加时滚动到底部
     const hasNewMessage = chatMessages.length > prevMessageCountRef.current
 
+    let timerId: ReturnType<typeof setTimeout> | undefined
     if (justOpened || hasNewMessage) {
       // [FIX] 延迟执行滚动：
       // - 打开抽屉时延迟 450ms 等待 Sheet 动画完成 + DOM 渲染
       // - 新消息时延迟 50ms
       // - 在 setTimeout 内部获取 ref，确保此时 DOM 已挂载
       const delay = justOpened ? 450 : 50
-      setTimeout(() => {
+      timerId = setTimeout(() => {
         const viewport = scrollViewportRef.current
         if (viewport) {
           viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
@@ -1121,6 +1126,12 @@ export function AiAssistantDrawer({
 
     prevMessageCountRef.current = chatMessages.length
     wasOpenRef.current = open
+
+    return () => {
+      if (timerId !== undefined) {
+        clearTimeout(timerId)
+      }
+    }
   }, [open, chatMessages])
 
   // 流式输出时的滚动效果
@@ -1154,19 +1165,23 @@ export function AiAssistantDrawer({
     const wasExpanded = prevInputExpandedRef.current
     const isNowExpanded = isInputExpanded
 
-    if (wasExpanded !== isNowExpanded) {
+    if (!wasExpanded && isNowExpanded) {
       // 流式生成时不滚动，由流式滚动 effect 处理
       if (streamingMessageId !== null) {
         prevInputExpandedRef.current = isInputExpanded
         return
       }
-      // 使用 requestAnimationFrame 确保在 DOM 更新后执行滚动
-      requestAnimationFrame(() => {
-        // 再延迟一帧确保高度变化完成
+      const distanceFromBottom =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
+      if (distanceFromBottom < 120) {
+        // 使用 requestAnimationFrame 确保在 DOM 更新后执行滚动
         requestAnimationFrame(() => {
-          viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
+          // 再延迟一帧确保高度变化完成
+          requestAnimationFrame(() => {
+            viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
+          })
         })
-      })
+      }
     }
 
     prevInputExpandedRef.current = isInputExpanded
@@ -1194,6 +1209,151 @@ export function AiAssistantDrawer({
     fillProgressType?: FillProgressType
     skipInitCheck?: boolean
   }
+
+  // 统一处理 SSE 画布事件（executeSSERequest 与 handleSendMessage 复用）
+  const applySSECanvasEvent = useCallback((
+    event: Parameters<typeof handleCanvasEvent>[0],
+    ctx: {
+      linkedElementIds: Set<string>
+      getChapterPanelId: () => string
+      setChapterPanelId: (id: string) => void
+      onProjectMatrixGenerated: () => void
+      onApplied: () => void
+      expandOnEvent?: boolean
+    },
+  ) => {
+    // [MOD] 统一生成元素 ID（在 handleCanvasEvent 之前），确保聊天关联卡片与画布元素使用相同 ID
+    // 支持所有在 ELEMENT_TYPE_TITLES 中定义的元素类型
+    // [FIX] 始终修正 ID，因为后端返回的 ID 格式可能与画布不一致（如 panel_ksa vs ksa_panel）
+    if (
+      (event.action === 'create' || event.action === 'set') &&
+      event.component &&
+      ELEMENT_TYPE_TITLES[event.component] &&
+      event.data
+    ) {
+      // [MOD] 检查画布中是否已存在该类型的元素，如果存在则使用已有 ID（避免 ID 不匹配）
+      // [MOD] 使用 canvasElementsRef.current 获取最新的画布元素状态，解决闭包捕获旧值问题
+      const currentElements = canvasElementsRef.current
+      let existingElement: typeof currentElements[number] | undefined
+      if (
+        event.component === CanvasComponentType.PROJECT_MATRIX
+        || event.component === CanvasComponentType.PROJECT_MATRIX_PANEL
+      ) {
+        // 项目矩阵需要根据 chapter_id 匹配（支持多个实例）
+        const chapterId = (event.data as { chapter_id?: string }).chapter_id
+        existingElement = currentElements.find(el =>
+          el.type === event.component &&
+          (el.data as { chapter_id?: string }).chapter_id === chapterId
+        )
+      } else {
+        // 其他元素根据类型匹配（单例）
+        existingElement = currentElements.find(el => el.type === event.component)
+      }
+      (event.data as { id?: string }).id = existingElement?.id
+        || buildCanvasEventElementId(event.component, event.data)
+    }
+
+    if (event.component === CanvasComponentType.CHAPTER_PANEL && event.data) {
+      ctx.setChapterPanelId(String((event.data as { id?: string }).id || ""))
+    }
+
+    if (
+      event.action === CanvasAction.BATCH_CREATE
+      && event.items?.some((item) => item.component === CanvasComponentType.CHAPTER_CARD)
+    ) {
+      const chapterPanelIdFromStream = ctx.getChapterPanelId()
+      const chapterPanel = canvasElementsRef.current.find(
+        (element) => element.id === chapterPanelIdFromStream,
+      ) || canvasElementsRef.current.find(
+        (element) => element.type === CanvasComponentType.CHAPTER_PANEL,
+      )
+      if (chapterPanel) {
+        // 只在服务端已经返回完整章节时原子替换，上传/HTTP/取消失败不破坏旧内容。
+        removeCanvasDownstream(chapterPanel.id)
+        updateCanvasPanelChildren(
+          chapterPanel.id,
+          CanvasComponentType.CHAPTER_PANEL,
+          CanvasComponentType.CHAPTER_CARD,
+          [],
+        )
+      }
+    }
+
+    if (event.component === CanvasComponentType.PROJECT_MATRIX && event.data) {
+      const chapterId = String((event.data as { chapter_id?: string }).chapter_id || "")
+      const existingMatrix = canvasElementsRef.current.find(
+        (element) => element.type === CanvasComponentType.PROJECT_MATRIX
+          && String((element.data as { chapter_id?: string }).chapter_id || "") === chapterId,
+      )
+      const incomingGenerated = hasGeneratedProjectMatrixContent(event.data)
+      if (incomingGenerated) {
+        ctx.onProjectMatrixGenerated()
+      }
+      if (
+        existingMatrix
+        && hasGeneratedProjectMatrixContent(existingMatrix.data)
+        && !incomingGenerated
+      ) {
+        console.warn("[项目矩阵] 生成失败，保留原有矩阵内容:", chapterId)
+        return
+      }
+      if (existingMatrix && incomingGenerated) {
+        removeCanvasDownstream(existingMatrix.id)
+      }
+    }
+
+    handleCanvasEvent(event)
+    ctx.onApplied()
+
+    // canvas 事件触发画布展开
+    if (ctx.expandOnEvent && !hasTriggeredExpandRef.current) {
+      hasTriggeredExpandRef.current = true
+      setIsCanvasExpanded(true)
+    }
+
+    // [MOD] 检测创建画布元素时，同步插入聊天关联卡片（支持所有在 ELEMENT_TYPE_TITLES 中定义的类型）
+    if (
+      (event.action === 'create' || event.action === 'set') &&
+      event.component &&
+      ELEMENT_TYPE_TITLES[event.component] &&
+      event.data
+    ) {
+      const elementId = (event.data as { id: string }).id
+      // 避免重复创建关联消息
+      if (elementId && !ctx.linkedElementIds.has(elementId)) {
+        ctx.linkedElementIds.add(elementId)
+        // [MOD] 从 event.data 提取具体标题（O(1) 复杂度）
+        const displayTitle = getElementDisplayTitle(event.component, event.data)
+        // 创建关联消息
+        const linkedMessage = createLinkedElementMessage(elementId, event.component, displayTitle)
+        setChatMessages(prev => [...prev, linkedMessage])
+        // 设置元素 loading 状态
+        setElementLoadingStates(prev => new Map(prev).set(elementId, true))
+      }
+    }
+
+    // [MOD] 检测源文档事件，关联用户消息的附件与画布元素
+    if (event.action === CanvasAction.SET_SOURCE_DOCUMENTS && event.data) {
+      const sourceDocsData = event.data as { documents?: Array<{ id: string; ossKey: string; originalFileOssKey: string }> }
+      const documents = sourceDocsData.documents || []
+      if (documents.length > 0) {
+        // 根据 originalFileOssKey 匹配用户消息的附件，更新 linkedElementId
+        setChatMessages(prev => prev.map(msg => {
+          if (msg.role === 'user' && msg.attachment) {
+            // 使用 originalFileOssKey 匹配用户上传时的 ossKey
+            const matchedDoc = documents.find(doc => doc.originalFileOssKey === msg.attachment?.ossKey)
+            if (matchedDoc && !msg.attachment.linkedElementId) {
+              return {
+                ...msg,
+                attachment: { ...msg.attachment, linkedElementId: matchedDoc.id }
+              }
+            }
+          }
+          return msg
+        }))
+      }
+    }
+  }, [handleCanvasEvent, removeCanvasDownstream, updateCanvasPanelChildren])
 
   const executeSSERequest = useCallback(async (config: SSERequestConfig) => {
     // 检查是否可以开始请求
@@ -1229,13 +1389,26 @@ export function AiAssistantDrawer({
     const controller = resetSSEController()
     streamingControllerRef.current = controller
 
-    // 创建消息提交函数
-    const commitAssistantContent = createMessageCommitter(
+    const accumulatedQueryResults: QueryResultPayload[] = []
+    // 创建消息提交函数（默认持久化本次流式累积的 queryResults）
+    const baseCommitAssistantContent = createMessageCommitter(
       aiMessageId,
       sessionId,
       setChatMessages,
       saveSessionToStorage
     )
+    const commitAssistantContent = (
+      content: string,
+      thinking?: string,
+      generationStatus?: ChatMessage["generationStatus"],
+      queryResults?: QueryResultPayload[],
+    ) =>
+      baseCommitAssistantContent(
+        content,
+        thinking,
+        generationStatus,
+        queryResults ?? (accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined),
+      )
 
     // 思考区展示模式：闲聊模式累积，agent/internal 进度模式仅显示最新一条
     const thinkingState = {
@@ -1249,7 +1422,6 @@ export function AiAssistantDrawer({
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
-    const accumulatedQueryResults: QueryResultPayload[] = []
     let appliedCanvasEventCount = 0
     let generatedProjectMatrixCanvasCount = 0
     let chapterPanelIdFromStream = ''
@@ -1344,130 +1516,13 @@ export function AiAssistantDrawer({
       // 使用 useSSEStream 的 processStream 处理响应
       const result = await processStream(response, {
         onCanvasEvent: (event) => {
-          // [MOD] 统一生成元素 ID（在 handleCanvasEvent 之前），确保聊天关联卡片与画布元素使用相同 ID
-          // 支持所有在 ELEMENT_TYPE_TITLES 中定义的元素类型
-          // [FIX] 始终修正 ID，因为后端返回的 ID 格式可能与画布不一致（如 panel_ksa vs ksa_panel）
-          if (
-            (event.action === 'create' || event.action === 'set') &&
-            event.component &&
-            ELEMENT_TYPE_TITLES[event.component] &&
-            event.data
-          ) {
-            // [MOD] 检查画布中是否已存在该类型的元素，如果存在则使用已有 ID（避免 ID 不匹配）
-            // [MOD] 使用 canvasElementsRef.current 获取最新的画布元素状态，解决闭包捕获旧值问题
-            const currentElements = canvasElementsRef.current
-            let existingElement: typeof currentElements[number] | undefined
-            if (
-              event.component === CanvasComponentType.PROJECT_MATRIX
-              || event.component === CanvasComponentType.PROJECT_MATRIX_PANEL
-            ) {
-              // 项目矩阵需要根据 chapter_id 匹配（支持多个实例）
-              const chapterId = (event.data as { chapter_id?: string }).chapter_id
-              existingElement = currentElements.find(el =>
-                el.type === event.component &&
-                (el.data as { chapter_id?: string }).chapter_id === chapterId
-              )
-            } else {
-              // 其他元素根据类型匹配（单例）
-              existingElement = currentElements.find(el => el.type === event.component)
-            }
-            (event.data as { id?: string }).id = existingElement?.id
-              || buildCanvasEventElementId(event.component, event.data)
-          }
-
-          if (event.component === CanvasComponentType.CHAPTER_PANEL && event.data) {
-            chapterPanelIdFromStream = String((event.data as { id?: string }).id || "")
-          }
-
-          if (
-            event.action === CanvasAction.BATCH_CREATE
-            && event.items?.some((item) => item.component === CanvasComponentType.CHAPTER_CARD)
-          ) {
-            const chapterPanel = canvasElementsRef.current.find(
-              (element) => element.id === chapterPanelIdFromStream,
-            ) || canvasElementsRef.current.find(
-              (element) => element.type === CanvasComponentType.CHAPTER_PANEL,
-            )
-            if (chapterPanel) {
-              // 只在服务端已经返回完整章节时原子替换，上传/HTTP/取消失败不破坏旧内容。
-              removeCanvasDownstream(chapterPanel.id)
-              updateCanvasPanelChildren(
-                chapterPanel.id,
-                CanvasComponentType.CHAPTER_PANEL,
-                CanvasComponentType.CHAPTER_CARD,
-                [],
-              )
-            }
-          }
-
-          if (event.component === CanvasComponentType.PROJECT_MATRIX && event.data) {
-            const chapterId = String((event.data as { chapter_id?: string }).chapter_id || "")
-            const existingMatrix = canvasElementsRef.current.find(
-              (element) => element.type === CanvasComponentType.PROJECT_MATRIX
-                && String((element.data as { chapter_id?: string }).chapter_id || "") === chapterId,
-            )
-            const incomingGenerated = hasGeneratedProjectMatrixContent(event.data)
-            if (incomingGenerated) {
-              generatedProjectMatrixCanvasCount += 1
-            }
-            if (
-              existingMatrix
-              && hasGeneratedProjectMatrixContent(existingMatrix.data)
-              && !incomingGenerated
-            ) {
-              console.warn("[项目矩阵] 生成失败，保留原有矩阵内容:", chapterId)
-              return
-            }
-            if (existingMatrix && incomingGenerated) {
-              removeCanvasDownstream(existingMatrix.id)
-            }
-          }
-
-          handleCanvasEvent(event)
-          appliedCanvasEventCount += 1
-
-          // [MOD] 检测创建画布元素时，同步插入聊天关联卡片（支持所有在 ELEMENT_TYPE_TITLES 中定义的类型）
-          if (
-            (event.action === 'create' || event.action === 'set') &&
-            event.component &&
-            ELEMENT_TYPE_TITLES[event.component] &&
-            event.data
-          ) {
-            const elementId = (event.data as { id: string }).id
-            // 避免重复创建关联消息
-            if (elementId && !linkedElementIds.has(elementId)) {
-              linkedElementIds.add(elementId)
-              // [MOD] 从 event.data 提取具体标题（O(1) 复杂度）
-              const displayTitle = getElementDisplayTitle(event.component, event.data)
-              // 创建关联消息
-              const linkedMessage = createLinkedElementMessage(elementId, event.component, displayTitle)
-              setChatMessages(prev => [...prev, linkedMessage])
-              // 设置元素 loading 状态
-              setElementLoadingStates(prev => new Map(prev).set(elementId, true))
-            }
-          }
-
-          // [MOD] 检测源文档事件，关联用户消息的附件与画布元素
-          if (event.action === CanvasAction.SET_SOURCE_DOCUMENTS && event.data) {
-            const sourceDocsData = event.data as { documents?: Array<{ id: string; ossKey: string; originalFileOssKey: string }> }
-            const documents = sourceDocsData.documents || []
-            if (documents.length > 0) {
-              // 根据 originalFileOssKey 匹配用户消息的附件，更新 linkedElementId
-              setChatMessages(prev => prev.map(msg => {
-                if (msg.role === 'user' && msg.attachment) {
-                  // 使用 originalFileOssKey 匹配用户上传时的 ossKey
-                  const matchedDoc = documents.find(doc => doc.originalFileOssKey === msg.attachment?.ossKey)
-                  if (matchedDoc && !msg.attachment.linkedElementId) {
-                    return {
-                      ...msg,
-                      attachment: { ...msg.attachment, linkedElementId: matchedDoc.id }
-                    }
-                  }
-                }
-                return msg
-              }))
-            }
-          }
+          applySSECanvasEvent(event, {
+            linkedElementIds,
+            getChapterPanelId: () => chapterPanelIdFromStream,
+            setChapterPanelId: (id) => { chapterPanelIdFromStream = id },
+            onProjectMatrixGenerated: () => { generatedProjectMatrixCanvasCount += 1 },
+            onApplied: () => { appliedCanvasEventCount += 1 },
+          })
         },
         onThinkingChunk: (content) => {
           if (thinkingState.mode === "latest") {
@@ -1545,12 +1600,7 @@ export function AiAssistantDrawer({
       const finalThinking = thinkingState.mode === "latest"
         ? (thinkingState.latest || result.thinking || '')
         : (thinkingState.accumulated || result.thinking || '')
-      commitAssistantContent(
-        finalContent,
-        finalThinking || undefined,
-        isPartial ? "partial" : "completed",
-        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
-      )
+      commitAssistantContent(finalContent, finalThinking || undefined, isPartial ? "partial" : "completed")
 
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
@@ -1576,12 +1626,7 @@ export function AiAssistantDrawer({
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
         // 必须结束占位消息；否则聊天记录会永久停留在“生成中”。
-        commitAssistantContent(
-          config.cancelMessage,
-          undefined,
-          "cancelled",
-          accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
-        )
+        commitAssistantContent(config.cancelMessage, undefined, "cancelled")
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -1603,12 +1648,7 @@ export function AiAssistantDrawer({
         generationErrorType,
         generatedProjectMatrixCanvasCount,
       )
-      commitAssistantContent(
-        fallback,
-        undefined,
-        generationStatus,
-        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
-      )
+      commitAssistantContent(fallback, undefined, generationStatus)
 
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
@@ -1627,7 +1667,7 @@ export function AiAssistantDrawer({
 
       console.error(`[${config.logPrefix}] 失败:`, error)
     }
-  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, handleCanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren, rotateSessionOnForbidden])
+  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, applySSECanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, rotateSessionOnForbidden])
 
   const restoreRegenerateTargetSelection = useCallback((targetId?: string | null) => {
     if (typeof targetId !== "string" || targetId.length === 0) {
@@ -2162,13 +2202,26 @@ export function AiAssistantDrawer({
     const controller = resetSSEController()
     streamingControllerRef.current = controller
 
-    // 使用工具函数创建消息提交器
-    const commitAssistantContent = createMessageCommitter(
+    const accumulatedQueryResults: QueryResultPayload[] = []
+    // 使用工具函数创建消息提交器（默认持久化本次流式累积的 queryResults）
+    const baseCommitAssistantContent = createMessageCommitter(
       aiMessageId,
       sessionId,
       setChatMessages,
       saveSessionToStorage
     )
+    const commitAssistantContent = (
+      content: string,
+      thinking?: string,
+      generationStatus?: ChatMessage["generationStatus"],
+      queryResults?: QueryResultPayload[],
+    ) =>
+      baseCommitAssistantContent(
+        content,
+        thinking,
+        generationStatus,
+        queryResults ?? (accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined),
+      )
 
     // 用于追踪 SSE 错误消息
     let sseErrorMessage = ''
@@ -2176,7 +2229,6 @@ export function AiAssistantDrawer({
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
-    const accumulatedQueryResults: QueryResultPayload[] = []
     let appliedCanvasEventCount = 0
     let generatedProjectMatrixCanvasCount = 0
     let sawProjectMatrixFailureWarning = false
@@ -2254,134 +2306,14 @@ export function AiAssistantDrawer({
       // 使用 useSSEStream 的 processStream 处理响应
       const result = await processStream(response, {
         onCanvasEvent: (event) => {
-          // [MOD] 统一生成元素 ID（在 handleCanvasEvent 之前），确保聊天关联卡片与画布元素使用相同 ID
-          // 支持所有在 ELEMENT_TYPE_TITLES 中定义的元素类型
-          // [FIX] 始终修正 ID，因为后端返回的 ID 格式可能与画布不一致（如 panel_ksa vs ksa_panel）
-          if (
-            (event.action === 'create' || event.action === 'set') &&
-            event.component &&
-            ELEMENT_TYPE_TITLES[event.component] &&
-            event.data
-          ) {
-            // [MOD] 检查画布中是否已存在该类型的元素，如果存在则使用已有 ID（避免 ID 不匹配）
-            // [MOD] 使用 canvasElementsRef.current 获取最新的画布元素状态，解决闭包捕获旧值问题
-            const currentElements = canvasElementsRef.current
-            let existingElement: typeof currentElements[number] | undefined
-            if (
-              event.component === CanvasComponentType.PROJECT_MATRIX
-              || event.component === CanvasComponentType.PROJECT_MATRIX_PANEL
-            ) {
-              // 项目矩阵需要根据 chapter_id 匹配（支持多个实例）
-              const chapterId = (event.data as { chapter_id?: string }).chapter_id
-              existingElement = currentElements.find(el =>
-                el.type === event.component &&
-                (el.data as { chapter_id?: string }).chapter_id === chapterId
-              )
-            } else {
-              // 其他元素根据类型匹配（单例）
-              existingElement = currentElements.find(el => el.type === event.component)
-            }
-            (event.data as { id?: string }).id = existingElement?.id
-              || buildCanvasEventElementId(event.component, event.data)
-          }
-
-          if (event.component === CanvasComponentType.CHAPTER_PANEL && event.data) {
-            chapterPanelIdFromStream = String((event.data as { id?: string }).id || "")
-          }
-
-          if (
-            event.action === CanvasAction.BATCH_CREATE
-            && event.items?.some((item) => item.component === CanvasComponentType.CHAPTER_CARD)
-          ) {
-            const chapterPanel = canvasElementsRef.current.find(
-              (element) => element.id === chapterPanelIdFromStream,
-            ) || canvasElementsRef.current.find(
-              (element) => element.type === CanvasComponentType.CHAPTER_PANEL,
-            )
-            if (chapterPanel) {
-              removeCanvasDownstream(chapterPanel.id)
-              updateCanvasPanelChildren(
-                chapterPanel.id,
-                CanvasComponentType.CHAPTER_PANEL,
-                CanvasComponentType.CHAPTER_CARD,
-                [],
-              )
-            }
-          }
-
-          if (event.component === CanvasComponentType.PROJECT_MATRIX && event.data) {
-            const chapterId = String((event.data as { chapter_id?: string }).chapter_id || "")
-            const existingMatrix = canvasElementsRef.current.find(
-              (element) => element.type === CanvasComponentType.PROJECT_MATRIX
-                && String((element.data as { chapter_id?: string }).chapter_id || "") === chapterId,
-            )
-            const incomingGenerated = hasGeneratedProjectMatrixContent(event.data)
-            if (incomingGenerated) {
-              generatedProjectMatrixCanvasCount += 1
-            }
-            if (
-              existingMatrix
-              && hasGeneratedProjectMatrixContent(existingMatrix.data)
-              && !incomingGenerated
-            ) {
-              console.warn("[项目矩阵] 生成失败，保留原有矩阵内容:", chapterId)
-              return
-            }
-            if (existingMatrix && incomingGenerated) {
-              removeCanvasDownstream(existingMatrix.id)
-            }
-          }
-
-          handleCanvasEvent(event)
-          appliedCanvasEventCount += 1
-          // canvas 事件触发画布展开
-          if (!hasTriggeredExpandRef.current) {
-            hasTriggeredExpandRef.current = true
-            setIsCanvasExpanded(true)
-          }
-
-          // [MOD] 检测创建画布元素时，同步插入聊天关联卡片（支持所有在 ELEMENT_TYPE_TITLES 中定义的类型）
-          if (
-            (event.action === 'create' || event.action === 'set') &&
-            event.component &&
-            ELEMENT_TYPE_TITLES[event.component] &&
-            event.data
-          ) {
-            const elementId = (event.data as { id: string }).id
-            // 避免重复创建关联消息
-            if (elementId && !linkedElementIds.has(elementId)) {
-              linkedElementIds.add(elementId)
-              // [MOD] 从 event.data 提取具体标题（O(1) 复杂度）
-              const displayTitle = getElementDisplayTitle(event.component, event.data)
-              // 创建关联消息
-              const linkedMessage = createLinkedElementMessage(elementId, event.component, displayTitle)
-              setChatMessages(prev => [...prev, linkedMessage])
-              // 设置元素 loading 状态
-              setElementLoadingStates(prev => new Map(prev).set(elementId, true))
-            }
-          }
-
-          // [MOD] 检测源文档事件，关联用户消息的附件与画布元素
-          if (event.action === CanvasAction.SET_SOURCE_DOCUMENTS && event.data) {
-            const sourceDocsData = event.data as { documents?: Array<{ id: string; ossKey: string; originalFileOssKey: string }> }
-            const documents = sourceDocsData.documents || []
-            if (documents.length > 0) {
-              // 根据 originalFileOssKey 匹配用户消息的附件，更新 linkedElementId
-              setChatMessages(prev => prev.map(msg => {
-                if (msg.role === 'user' && msg.attachment) {
-                  // 使用 originalFileOssKey 匹配用户上传时的 ossKey
-                  const matchedDoc = documents.find(doc => doc.originalFileOssKey === msg.attachment?.ossKey)
-                  if (matchedDoc && !msg.attachment.linkedElementId) {
-                    return {
-                      ...msg,
-                      attachment: { ...msg.attachment, linkedElementId: matchedDoc.id }
-                    }
-                  }
-                }
-                return msg
-              }))
-            }
-          }
+          applySSECanvasEvent(event, {
+            linkedElementIds,
+            getChapterPanelId: () => chapterPanelIdFromStream,
+            setChapterPanelId: (id) => { chapterPanelIdFromStream = id },
+            onProjectMatrixGenerated: () => { generatedProjectMatrixCanvasCount += 1 },
+            onApplied: () => { appliedCanvasEventCount += 1 },
+            expandOnEvent: true,
+          })
         },
         onThinkingChunk: (content) => {
           if (thinkingState.mode === "latest") {
@@ -2504,7 +2436,6 @@ export function AiAssistantDrawer({
         finalContent,
         finalThinking || undefined,
         isCompatibleFailed ? "failed" : isPartial ? "partial" : "completed",
-        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
       )
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
@@ -2520,12 +2451,7 @@ export function AiAssistantDrawer({
     } catch (error) {
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
-        commitAssistantContent(
-          "已取消本次 AI 响应。",
-          undefined,
-          "cancelled",
-          accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
-        )
+        commitAssistantContent("已取消本次 AI 响应。", undefined, "cancelled")
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
@@ -2546,12 +2472,7 @@ export function AiAssistantDrawer({
         generationErrorType,
         generatedProjectMatrixCanvasCount,
       )
-      commitAssistantContent(
-        fallback,
-        undefined,
-        generationStatus,
-        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
-      )
+      commitAssistantContent(fallback, undefined, generationStatus)
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
       }
@@ -2566,7 +2487,7 @@ export function AiAssistantDrawer({
         relayoutElements()
       }
     }
-  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, handleCanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, removeCanvasDownstream, updateCanvasPanelChildren, rotateSessionOnForbidden])
+  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden])
 
   // 连接菜单处理器
   const handleConnectionMenuSelect = useMemo(
@@ -2609,10 +2530,11 @@ export function AiAssistantDrawer({
     <Sheet open={open} onOpenChange={handleDrawerOpenChange}>
       <SheetContent
         side="right"
+        showClose={false}
         className={`ai-drawer-content p-0 bg-background border-border/40 transition-[width] duration-500 ease-out ${
           isCanvasExpanded
             ? "!w-screen !max-w-none"
-            : "!w-full !max-w-full sm:!max-w-full border-l-0 sm:border-l sm:!w-[692px] lg:!w-[749px] xl:!w-[807px] 2xl:!w-[864px]"
+            : "!w-full !max-w-full border-l-0 sm:border-l sm:!w-[692px] lg:!w-[749px] xl:!w-[807px] 2xl:!w-[864px]"
         }`}
       >
         <div
@@ -2623,7 +2545,7 @@ export function AiAssistantDrawer({
           {isDragging && (
             <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm ai-drop-overlay-enter">
               <div className="flex flex-col items-center gap-3 p-8 rounded-2xl bg-primary/5 border-2 border-dashed border-primary">
-                <FileText className="h-12 w-12 text-primary animate-bounce" />
+                <FileText className="h-12 w-12 text-primary" />
                 <span className="text-lg font-medium text-primary">释放以添加文件</span>
                 <span className="text-sm text-muted-foreground">支持 .md、.txt、.docx、.pdf、.xlsx、.csv、.json</span>
               </div>
@@ -2631,27 +2553,27 @@ export function AiAssistantDrawer({
           )}
           {/* 左侧聊天区域 */}
           <div className={`flex flex-col min-h-0 transition-[width] duration-500 ease-out ${
-            isCanvasExpanded ? "w-[25%] shrink-0 min-w-0 overflow-hidden" : "w-full"
+            isCanvasExpanded ? "w-[25%] min-w-[300px] max-w-[420px] shrink-0 overflow-hidden" : "w-full"
           }`}>
-          <SheetHeader className={`relative ${isCanvasExpanded ? "px-4 pt-4 pb-3" : "px-6 pt-6 pb-4"}`}>
-            <SheetTitle className="text-left text-xl font-semibold flex items-center gap-2">
-              <Image
-                src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAqCAMAAAAqEZ1jAAAAAXNSR0IArs4c6QAAAAlwSFlzAAAhOAAAITgBRZYxYAAAAKJQTFRFAAAAenb/RpP/k2j/XXf7cXX6P5z7i2n8W3j7ZHP7jmn9VID7Qpf8jWn8Xnr6iWr8YHb7i2n8RJb9dWz8WXr8mWj9RpP8W3n8bW/8l2j+QJz9Q5f9ToT8fWv9ZW/8lWj9VID8YnX7Pp79QZr9pWb+RJT8m2f9k2j9SYz8jWn9hmr8UIT8fmv8VX78Xnn7d2z8ZHT7WHr7bm77Xnb7Z3D7YHH7RJOQRAAAACJ0Uk5TABAgICAwQEBAWF5gZXBwgICbn5+fo7+/vsLP39/f3urv73XwOA8AAAKfSURBVHja7dbJcuIwFIXhIzCxMTMNcdwMDoMZY4NxeP9X66srEckYQlPVvcvPBhZ8dVSIAvz03xNV/Luq4Xq9Hgo8nfDqjXq97hS1yXZNhXg2Z3o+f1KnLqx62y17Pp5smp+158EUaW6I52rkxLF3eoNpt1Ne+bR+Fd8U5Oc8Px6P5M0Evgq11ytpy0jgbk6e5cSxd2pb7yKOikpTouWyhbsNMsnpefZpOzsCI7c8brkM74/LqFSC7HkwVTu9lsB14ZJy745LlDdV5+3iQTXC7s9z3pNEggOh9s3woOFqJT2BmzUSLnMQEEeeh2+rkraiOrjZeL+XXEBwyp71Ybg+hWL+iltGt8ftKQI9QMzSlDxz9VofssIMdxitdJEvbo3jxqAGKXtt6N4OkpvgkmiFa50Ch1UU8zab/Ya4Br/IUnnewHCHg+FEh7/ExUIXdq+KG4N7z3hfzXDkaa5FmGpdMENrYWWjaoDrJtJLu4ajFFfbUduryN1ue4brb2KpjSvgvETe53R24U6Ggz+RYJnsCTMujmMJ9qELErkv9y7cyXAGtNCoI2Dqx9ymAl1bcYMLJ2NO5fZ2dmHLxiBGrJlxEAl7M1HkTFUzseeiWHOxYK+CrwLltRX3qTk7/4PbTXDdaBHLxytMdcllaaA56U1RSEyU56M0jotfYBLvynM091ni0GGtPO73nLkR7AaK6yqOKnG1g+wXrnqZz9nrw87bszdjjn/dDGffbgdX9YmT4HykaoLTp/UABGfyypx7a1yFNb0wpl7BddW8geSO5JU5TE63xhmOPb2uok8reN1Nrn4qjQNBlmfdvkB5beaoMgdP4LpFgbNuX3svtSwABoZ7WPOKa0Inxgl7DurMdfFXVV7savjK8WQ1/cz5+Q9e7A/jUZeiPQO0fwAAAABJRU5ErkJggg=="
-                alt="课程通 AI 助理"
-                width={32}
-                height={32}
-                className="object-contain"
-                unoptimized
-              />
-              课程通 AI 助理
-            </SheetTitle>
-            <div className="flex items-center justify-end text-left">
-              <div className="flex items-center gap-2 shrink-0">
+          <SheetHeader className={`relative ${isCanvasExpanded ? "px-4 pt-4 pb-3" : "px-5 pt-4 pb-3 sm:px-6"}`}>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <SheetTitle className="text-left text-base sm:text-lg font-semibold flex items-center gap-2 min-w-0 truncate">
+                <Image
+                  src={AI_ASSISTANT_LOGO_SRC}
+                  alt="课程通 AI 助理"
+                  width={28}
+                  height={28}
+                  className="object-contain shrink-0"
+                  unoptimized
+                />
+                <span className="truncate">课程通 AI 助理</span>
+              </SheetTitle>
+              <div className="flex items-center gap-1.5 shrink-0">
                 {showGeminiEntry && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary"
+                    className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
                     onClick={() => {
                       if (!showGeminiEntry) {
                         return
@@ -2663,6 +2585,7 @@ export function AiAssistantDrawer({
                       handleDrawerOpenChange(false)
                       setIsGeminiDemoOpen(true)
                     }}
+                    aria-label="切换到 Gemini 助手"
                     title="切换到 Gemini 助手"
                   >
                     <Image
@@ -2677,12 +2600,24 @@ export function AiAssistantDrawer({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary"
+                  className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
                   onClick={handleNewSession}
+                  aria-label="开始新会话"
                   title="开始新会话"
                 >
-                  <Plus className="h-5 w-5" />
+                  <Plus className="h-4 w-4" />
                 </Button>
+                <SheetClose asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
+                    aria-label="关闭 AI 助理"
+                    title="关闭"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </SheetClose>
               </div>
             </div>
             {(selectedNodeName || activeTabLabel) && (
