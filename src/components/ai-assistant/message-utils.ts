@@ -161,7 +161,7 @@ export const ELEMENT_TYPE_TITLES: Partial<Record<CanvasComponentType, string>> =
 /**
  * [MOD] 元素类型到标题字段的 O(1) 映射表
  * field: 从 event.data 中提取标题的字段名
- * suffix: 可选后缀，用于组合显示（如 "第一章 · 项目矩阵"）
+ * suffix: 可选后缀，用于组合显示（如 "第一章（项目矩阵）"）
  */
 const ELEMENT_TITLE_FIELDS: Partial<Record<CanvasComponentType, { field: string; suffix?: string }>> = {
   [CanvasComponentType.COURSE_INFO]: { field: "name" },
@@ -196,7 +196,7 @@ export function getElementDisplayTitle(
   }
 
   // 有后缀时组合显示，否则直接返回值
-  return config.suffix ? `${value} · ${config.suffix}` : value
+  return config.suffix ? `${value}（${config.suffix}）` : value
 }
 
 /**

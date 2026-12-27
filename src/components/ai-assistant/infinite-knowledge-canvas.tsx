@@ -155,8 +155,9 @@ function InfiniteKnowledgeCanvasInner() {
           },
         }}
       >
-        <Panel position="top-left" className="gemini-knowledge-hint">
-          拖动画布浏览，滚轮缩放（点击控件可一键总览） · {nodes.length} 节点 / {edges.length} 连线
+        <Panel position="top-left" className="flex items-center gap-1.5">
+          <span className="gemini-knowledge-hint tabular-nums">{nodes.length} 节点</span>
+          <span className="gemini-knowledge-hint tabular-nums">{edges.length} 连线</span>
         </Panel>
         <MiniMap
           position="top-right"

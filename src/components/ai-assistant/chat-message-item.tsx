@@ -6,10 +6,9 @@
  * 渲染单条聊天消息，支持助理消息和用户消息两种类型
  */
 
-import { useRef, useEffect, useMemo } from "react"
-import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
+import Image from "next/image"
 import { ChevronDown, ChevronUp, FileText, LayoutGrid, MousePointerClick } from "lucide-react"
 import type { ChatMessage, LinkedElementInfo, QueryResultPayload } from "@/types/ai-assistant"
 import { formatRelativeTime } from "@/shared/utils/date-utils"
@@ -105,9 +104,9 @@ function LinkedElementCard({ linkedElement, isLoading, isDeleted, onSelect }: Li
         <div className="text-sm font-medium text-foreground truncate">
           {linkedElement.title}
         </div>
-        <div className="text-xs text-muted-foreground">
-          {isLoading ? "生成中..." : "点击查看画布元素"}
-        </div>
+        {isLoading && (
+          <div className="text-xs text-muted-foreground">生成中...</div>
+        )}
       </div>
       {/* 右侧指示图标 */}
       <MousePointerClick className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
@@ -127,70 +126,33 @@ function AssistantMessage({
   isThinkingExpanded,
   onThinkingToggle,
   greetingForMessage,
-  isCanvasExpanded,
   isLastAssistantMessage,
-  thinkingScrollRef,
   onSelectCanvasElement,
   elementLoadingStates,
   deletedElementIds,
   preContentIndicatorVisible,
   streamingIndicatorText,
-}: ChatMessageItemProps & {
-  thinkingScrollRef: React.RefObject<HTMLDivElement | null>
-}) {
+}: ChatMessageItemProps) {
   // 思考内容：流式传输时用临时状态，否则用消息中保存的内容
   const thinkingContent = isStreaming ? streamingThinking : message.thinking
   const queryResultsToRender = isStreaming ? streamingQueryResults : message.queryResults
 
-  // [MOD] 流式输出时自动滚动思考区域到底部，使用 interval 避免每个 chunk 触发 effect
-  useEffect(() => {
-    // 仅在流式输出且思考区域展开时启动 interval
-    if (!isStreaming || !isThinkingExpanded) return
-
-    const scrollToBottom = () => {
-      const scrollRef = thinkingScrollRef.current
-      if (scrollRef) {
-        scrollRef.scrollTop = scrollRef.scrollHeight
-      }
-    }
-
-    // 使用 requestAnimationFrame 确保 DOM 已更新后再滚动
-    requestAnimationFrame(scrollToBottom)
-
-    // 每 150ms 滚动一次
-    const intervalId = setInterval(scrollToBottom, 150)
-
-    return () => clearInterval(intervalId)
-  }, [isStreaming, isThinkingExpanded, thinkingScrollRef])
-
   // 显示内容处理
   const displayContent =
     message.id === "welcome"
-      ? message.content.replace("你好，", `${greetingForMessage} `)
+      ? message.content.replace("你好，", greetingForMessage)
       : message.content
   const contentToRender = isStreaming ? streamingText || "" : displayContent
-  const timeDisplay = isStreaming ? "生成中" : formatRelativeTime(message.timestamp)
-  const resultLabel = message.generationStatus === "failed"
-    ? "生成失败"
-    : message.generationStatus === "partial"
-      ? "部分完成"
-      : message.generationStatus === "cancelled"
-        ? "已取消"
-        : timeDisplay
-  const resultLabelClass = message.generationStatus === "failed"
-    ? "text-destructive"
-    : message.generationStatus === "partial"
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-muted-foreground"
+  const statusBadge =
+    message.generationStatus === "failed"
+      ? { label: "生成失败", className: "bg-destructive/10 text-destructive" }
+      : message.generationStatus === "partial"
+        ? { label: "部分完成", className: "bg-amber-500/10 text-amber-700 dark:text-amber-400" }
+        : message.generationStatus === "cancelled"
+          ? { label: "已取消", className: "bg-muted text-muted-foreground" }
+          : null
   const showThinkingBlock = isLastAssistantMessage && !isStreaming && !!thinkingContent
   const shouldShowSingleIndicator = isStreaming && preContentIndicatorVisible
-
-  // [MOD] 缓存思考预览文本，避免每次渲染都执行字符串操作
-  const thinkingPreviewLength = isCanvasExpanded ? 20 : 50
-  const thinkingPreview = useMemo(() => {
-    if (!isStreaming || !thinkingContent) return ""
-    return thinkingContent.replace(/\n/g, " ").slice(0, thinkingPreviewLength)
-  }, [isStreaming, thinkingContent, thinkingPreviewLength])
 
   const handleToggleThinking = () => {
     onThinkingToggle()
@@ -202,31 +164,37 @@ function AssistantMessage({
 
   return (
     <div className="space-y-2 text-left min-w-0 overflow-hidden">
-      {/* 时间标签 */}
-      {isStreaming ? (
-        <div className="text-xs ai-loading-text-gradient">简报 · 处理中</div>
-      ) : (
-        <div className={`text-xs ${resultLabelClass}`}>简报 · {resultLabel}</div>
-      )}
+      {/* 状态标签与时间 */}
+      <div className="flex items-center gap-2 text-xs">
+        {isStreaming ? (
+          <span className="inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium ai-loading-text-gradient">
+            处理中
+          </span>
+        ) : (
+          <>
+            {statusBadge && (
+              <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium ${statusBadge.className}`}>
+                {statusBadge.label}
+              </span>
+            )}
+            <time className="text-muted-foreground">
+              {formatRelativeTime(message.timestamp)}
+            </time>
+          </>
+        )}
+      </div>
 
       {/* 思考区域 */}
       {showThinkingBlock && (
         <div className="text-xs min-w-0 w-full overflow-hidden">
           <button
             type="button"
+            aria-expanded={isThinkingExpanded}
             onClick={handleToggleThinking}
             className="flex items-center gap-2 text-primary/80 hover:text-primary transition-colors w-full text-left min-w-0 overflow-hidden"
           >
-            {isStreaming ? (
-              <span className="h-2 w-2 rounded-full bg-primary flex-shrink-0" />
-            ) : (
-              <span className="h-2 w-2 rounded-full bg-primary/50 flex-shrink-0" />
-            )}
-            <span className="flex-1 min-w-0 truncate">
-              {isStreaming
-                ? `AI 正在思考：${thinkingPreview}...`
-                : "AI思考完毕：点击此处查看完整思考过程"}
-            </span>
+            <span className="h-2 w-2 rounded-full bg-primary/50 flex-shrink-0" />
+            <span className="flex-1 min-w-0 truncate">思考过程</span>
             {isThinkingExpanded ? (
               <ChevronUp className="h-3.5 w-3.5 flex-shrink-0" />
             ) : (
@@ -234,10 +202,7 @@ function AssistantMessage({
             )}
           </button>
           {isThinkingExpanded && (
-            <div
-              ref={thinkingScrollRef}
-              className="mt-2 pl-4 border-l-2 border-primary/30 text-muted-foreground/80 text-[11px] leading-relaxed max-h-32 min-w-0 max-w-full overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words"
-            >
+            <div className="mt-2 pl-4 border-l-2 border-primary/30 text-muted-foreground/80 text-[11px] leading-relaxed max-h-32 min-w-0 max-w-full overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words">
               {thinkingContent}
             </div>
           )}
@@ -334,8 +299,9 @@ function UserMessage({
   return (
     <div className="flex items-start justify-end text-right w-full min-w-0 overflow-hidden">
       <div className="space-y-2 max-w-[80%] min-w-0">
-        <div className="text-xs text-muted-foreground">
-          {userName} · {formatRelativeTime(message.timestamp)}
+        <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground/80">{userName}</span>
+          <time>{formatRelativeTime(message.timestamp)}</time>
         </div>
 
         {/* 文件附件卡片 - [MOD] 点击选中画布元素，移除下载功能 */}
@@ -366,9 +332,9 @@ function UserMessage({
               >
                 {attachment.name}
               </div>
-              <div className="text-xs text-muted-foreground">
-                {hasLinkedElement ? "点击查看画布元素" : "处理中..."}
-              </div>
+              {!hasLinkedElement && (
+                <div className="text-xs text-muted-foreground">处理中...</div>
+              )}
             </div>
             {hasLinkedElement && (
               <MousePointerClick className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors flex-shrink-0" />
@@ -389,16 +355,10 @@ function UserMessage({
  * 聊天消息项组件
  */
 export function ChatMessageItem(props: ChatMessageItemProps) {
-  const thinkingScrollRef = useRef<HTMLDivElement>(null)
   const isAssistant = props.message.role === "assistant"
 
   if (isAssistant) {
-    return (
-      <AssistantMessage
-        {...props}
-        thinkingScrollRef={thinkingScrollRef}
-      />
-    )
+    return <AssistantMessage {...props} />
   }
 
   return <UserMessage message={props.message} userName={props.userName} onSelectCanvasElement={props.onSelectCanvasElement} />
