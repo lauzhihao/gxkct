@@ -979,7 +979,7 @@ function AiCanvasPanelInner({
   )
 
   return (
-    <div ref={containerRef} className={`w-full h-full relative ${className || ""}`}>
+    <div ref={containerRef} className={`ai-canvas-coord-scope w-full h-full relative ${className || ""}`}>
       {isContainerSizeReady && (
         <CanvasLayoutProvider layoutMode={layoutMode}>
           <ReactFlow

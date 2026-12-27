@@ -61,7 +61,7 @@ export function SupportLabel({
       }}
       className={cn(
         // 基础样式
-        "inline-flex items-center gap-1 rounded font-medium cursor-pointer",
+        "inline-flex min-w-0 max-w-full items-center gap-1 rounded font-medium whitespace-nowrap cursor-pointer",
         // hover 效果：仅在有 tooltip 时启用
         hasTooltip && "transition-transform duration-150 ease-out origin-center hover:scale-[1.2]",
         labelSize,
@@ -72,7 +72,7 @@ export function SupportLabel({
     >
       <Star className={cn(iconSize, "flex-shrink-0", isStrong && "fill-current")} />
       {/* 固定宽度截断，hover 时通过 Tooltip 显示完整内容 */}
-      <span className={cn("inline-block", !disableInnerTruncate && "max-w-[80px] truncate")}>{title}</span>
+      <span className={cn("inline-block", disableInnerTruncate ? "min-w-0 truncate" : "max-w-[80px] truncate")}>{title}</span>
       {showRemoveButton && (
         <button
           type="button"

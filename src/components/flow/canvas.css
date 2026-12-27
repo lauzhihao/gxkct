@@ -8,6 +8,47 @@
   stroke-dasharray: 4 4;
 }
 
+/* ============ 画布世界坐标系字体与 token 隔离 ============ */
+/* ReactFlow 节点尺寸、网格间距、头部偏移与连线锚点均按 16px 基准 px 计算；
+ * 仅在画布容器内固定 px token，避免浏览器放大根字号 (如 20px) 时导致卡片重叠与文案溢出。
+ * 画布外部（侧边栏、聊天框、弹窗、Portal）仍继承 :root rem 缩放。 */
+.ai-canvas-coord-scope {
+  font-size: 16px;
+  --spacing: 4px;
+  --container-xs: 320px;
+  --container-sm: 384px;
+  --container-md: 448px;
+  --container-lg: 512px;
+  --container-xl: 576px;
+  --container-2xl: 672px;
+  --container-3xl: 768px;
+  --container-4xl: 896px;
+  --container-5xl: 1024px;
+  --text-xs: 12px;
+  --text-xs--line-height: calc(16 / 12);
+  --text-sm: 14px;
+  --text-sm--line-height: calc(20 / 14);
+  --text-base: 16px;
+  --text-base--line-height: calc(24 / 16);
+  --text-lg: 18px;
+  --text-lg--line-height: calc(28 / 18);
+  --text-xl: 20px;
+  --text-xl--line-height: calc(28 / 20);
+  --text-2xl: 24px;
+  --text-2xl--line-height: calc(32 / 24);
+  --text-3xl: 30px;
+  --text-3xl--line-height: calc(36 / 30);
+  --text-4xl: 36px;
+  --text-4xl--line-height: calc(40 / 36);
+  --radius: 6px;
+  --radius-xs: 2px;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: 16px;
+}
+
 /* ============ 画布节点交互样式 ============ */
 
 /* 节点基础过渡效果 - 应用于所有画布节点 */
@@ -235,6 +276,9 @@
   /* 基础半透明深色背景 */
   background-color: rgba(0, 0, 0, 0.5);
   overflow: hidden;
+  container-type: inline-size;
+  padding-inline: 16px;
+  text-align: center;
 }
 
 /* 波浪扫描动画层 - 使用伪元素 + transform 实现对角线移动 */
@@ -289,8 +333,12 @@
 .canvas-loading-text {
   position: relative;
   z-index: 1;
-  /* [MOD] 字号增加到 1.575rem（原始尺寸的 1.5 倍） */
-  font-size: 1.575rem;
+  max-width: 100%;
+  font-size: 18px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: break-word;
   font-weight: 500;
   letter-spacing: 0.02em;
   background: linear-gradient(
@@ -314,6 +362,12 @@
     drop-shadow(0 0 10px rgba(255, 255, 255, 1))
     drop-shadow(0 0 20px rgba(255, 255, 255, 0.8))
     drop-shadow(0 0 36px rgba(255, 255, 255, 0.5));
+}
+
+@supports (font-size: 1cqi) {
+  .canvas-loading-text {
+    font-size: clamp(15px, 5.6cqi, 24px);
+  }
 }
 
 @keyframes canvas-text-rainbow {

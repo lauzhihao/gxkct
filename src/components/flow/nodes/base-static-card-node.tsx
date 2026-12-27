@@ -50,7 +50,7 @@ export const BaseStaticCardNode = memo(function BaseStaticCardNode({
       {(isDeleting || isLoading) && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-lg canvas-loading-overlay">
           {progressMessage && (
-            <span className="text-sm text-white/90 canvas-loading-text">{progressMessage}</span>
+            <span className="canvas-loading-text">{progressMessage}</span>
           )}
         </div>
       )}

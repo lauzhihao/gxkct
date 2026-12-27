@@ -132,8 +132,8 @@ const GRADUATION_SUPPORT_SIZE_CONFIG = {
   LABEL_HEIGHT: 26,      // 单个标签高度（pre-scale）
   GAP: 6,                // 标签间距 gap-1.5 = 6px（pre-scale）
   PADDING: 8,            // 标签区域内边距 p-2 = 8px（pre-scale）
-  BOTTOM: 8,             // 底部边距
-  COLUMNS: 5,            // 列数
+  BOTTOM: 24,            // 底部边距（匹配子节点 p-3 内边距）
+  COLUMNS: 3,            // 列数（匹配 grid-cols-3 实际渲染）
   MIN_HEIGHT: 200,       // 最小高度
 }
 

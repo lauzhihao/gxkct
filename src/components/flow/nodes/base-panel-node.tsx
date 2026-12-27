@@ -175,7 +175,7 @@ export const BasePanelNode = memo(function BasePanelNode({
       {(isDeleting || isLoading || isRefreshing) && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center rounded-lg canvas-loading-overlay">
           {progressMessage && (
-            <span className="text-sm text-white/90 canvas-loading-text">{progressMessage}</span>
+            <span className="canvas-loading-text">{progressMessage}</span>
           )}
         </div>
       )}
@@ -284,7 +284,7 @@ export const BasePanelNode = memo(function BasePanelNode({
       )}
 
       {/* 空状态显示 - 当没有子节点时显示添加按钮，带弹性动画；loading 时隐藏 */}
-      {childCount === 0 && onAdd && !isDeleting && (
+      {childCount === 0 && onAdd && !isDeleting && !isLoading && !isRefreshing && (
         <div className="absolute inset-0 top-[41px] flex items-center justify-center pointer-events-none px-4">
           <div className="flex max-w-[220px] flex-col items-center gap-3 text-center">
             <Tooltip>
