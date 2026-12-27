@@ -198,6 +198,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
                 type="button"
                 onClick={handleRefresh}
                 disabled={isRefreshing || !onRefresh}
+                aria-label={isRefreshing ? "重做中" : "重做"}
                 className={`p-1 rounded canvas-action-btn ${
                   isRefreshing || !onRefresh
                     ? "opacity-50 cursor-not-allowed"
