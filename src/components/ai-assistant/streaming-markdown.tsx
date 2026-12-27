@@ -11,11 +11,58 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import ReactMarkdown, { type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-const FIRST_CHUNK_DELAY_MS = 48
-const CHUNK_FLUSH_INTERVAL_MS = 90
-const FIRST_CHUNK_MIN_CHARS = 10
-const PARAGRAPH_FLUSH_MIN_DELTA = 18
-const LARGE_DELTA_FLUSH_CHARS = 48
+const SHEET_REVEAL_INTERVAL_MS = 65
+const SHEET_MIN_STEP_CHARS = 28
+const SHEET_TAIL_MERGE_CHARS = 16
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return false
+  }
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+}
+
+/**
+ * 计算下一“片”要揭示的字符截止位置：
+ * - 优先在换行边界切分（GFM 表头行与分隔行强绑定，避免拆开闪烁）
+ * - 次选在句号/分号/冒号等自然句尾切分
+ * - 末尾不足 SHEET_TAIL_MERGE_CHARS 时并入本片一次收尾
+ */
+function nextSheetEndIndex(fullText: string, currentLen: number): number {
+  const total = fullText.length
+  if (currentLen >= total) return total
+
+  const dynamicStep = Math.ceil(total / 8)
+  const baseTarget = Math.min(total, currentLen + Math.max(SHEET_MIN_STEP_CHARS, dynamicStep))
+  if (total - baseTarget < SHEET_TAIL_MERGE_CHARS) {
+    return total
+  }
+
+  const newlineWindow = fullText.slice(baseTarget, Math.min(total, baseTarget + 56))
+  const nlIdx = newlineWindow.indexOf("\n")
+  if (nlIdx !== -1) {
+    let end = baseTarget + nlIdx + 1
+    const prevNl = fullText.lastIndexOf("\n", end - 2)
+    const lineText = fullText.slice(prevNl + 1, end - 1)
+    if (lineText.trim().startsWith("|")) {
+      const rest = fullText.slice(end)
+      const delimMatch = rest.match(/^\s*\|[\s|:-]*(?:\n|$)/)
+      if (delimMatch) {
+        end += delimMatch[0].length
+      }
+    }
+    return total - end < SHEET_TAIL_MERGE_CHARS ? total : end
+  }
+
+  const punctWindow = fullText.slice(baseTarget, Math.min(total, baseTarget + 40))
+  const punctMatch = punctWindow.match(/[。！？；：.!?;]\s*/)
+  if (punctMatch && punctMatch.index !== undefined) {
+    const end = baseTarget + punctMatch.index + punctMatch[0].length
+    return total - end < SHEET_TAIL_MERGE_CHARS ? total : end
+  }
+
+  return baseTarget
+}
 
 const ALLOWED_INLINE_PARENTS = new Set([
   "p",
@@ -275,23 +322,33 @@ function createStreamingChunkRehypePlugin(
 export interface ChunkedStreamingTextController {
   streamingText: string
   pushStreamingText: (nextFullText: string) => void
+  finishStreamingText: (finalText: string, signal?: AbortSignal) => Promise<void>
   setStreamingTextImmediate: (nextFullText: string) => void
   resetStreamingText: () => void
   getLatestRawStreamingText: () => string
 }
 
 /**
- * 将高频 SSE token 增量聚合为 ~90ms 的帧对齐渲染批次，
- * 同时通过 ref 同步保留最新完整文本，确保停止生成或结束提交不丢失末尾字符。
+ * 统一块状流式揭示控制器：
+ * - 无论后端按小 token 流式到达还是在脱敏后一次性突发推送，都按自然块（~65ms/片）
+ *   配合局部 opacity 渐显平滑铺开
+ * - finishStreamingText 会等待剩余分片平稳播完（尊重 AbortSignal 与 prefers-reduced-motion）
+ * - targetTextRef 同步保存最新完整文本，确保停止生成或提交持久化不丢失末尾字符
  */
 export function useChunkedStreamingText(): ChunkedStreamingTextController {
   const [streamingText, setStreamingText] = useState("")
-  const latestRawTextRef = useRef("")
-  const lastFlushedTextRef = useRef("")
-  const hasFlushedFirstRef = useRef(false)
-  const lastFlushAtRef = useRef(0)
+  const targetTextRef = useRef("")
+  const displayedLenRef = useRef(0)
   const timerRef = useRef<number | null>(null)
   const rafRef = useRef<number | null>(null)
+  const drainResolverRef = useRef<(() => void) | null>(null)
+
+  const resolvePendingDrain = useCallback(() => {
+    const resolver = drainResolverRef.current
+    if (!resolver) return
+    drainResolverRef.current = null
+    resolver()
+  }, [])
 
   const cancelScheduledFlush = useCallback(() => {
     if (timerRef.current !== null && typeof window !== "undefined") {
@@ -304,98 +361,165 @@ export function useChunkedStreamingText(): ChunkedStreamingTextController {
     }
   }, [])
 
-  const commitFlush = useCallback(() => {
-    cancelScheduledFlush()
-    const nextText = latestRawTextRef.current
-    hasFlushedFirstRef.current = true
-    lastFlushAtRef.current = performance.now()
-    lastFlushedTextRef.current = nextText
-    setStreamingText(nextText)
-  }, [cancelScheduledFlush])
+  const scheduleNextFrameRef = useRef<() => void>(() => {})
 
-  const scheduleFlushInRaf = useCallback(() => {
+  const advanceSheet = useCallback(() => {
+    const full = targetTextRef.current
+    if (prefersReducedMotion()) {
+      displayedLenRef.current = full.length
+      setStreamingText(full)
+      resolvePendingDrain()
+      return
+    }
+
+    const nextLen = nextSheetEndIndex(full, displayedLenRef.current)
+    displayedLenRef.current = nextLen
+    setStreamingText(full.slice(0, nextLen))
+
     if (typeof window === "undefined") {
-      commitFlush()
+      if (nextLen >= full.length) {
+        resolvePendingDrain()
+      }
+      return
+    }
+
+    if (nextLen < full.length) {
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null
+        scheduleNextFrameRef.current()
+      }, SHEET_REVEAL_INTERVAL_MS)
+    } else if (drainResolverRef.current) {
+      // 给最后一片留出一次渐显周期，再切换 isStreaming -> false
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null
+        resolvePendingDrain()
+      }, SHEET_REVEAL_INTERVAL_MS)
+    }
+  }, [resolvePendingDrain])
+
+  const scheduleNextFrame = useCallback(() => {
+    if (typeof window === "undefined") {
+      advanceSheet()
       return
     }
     if (rafRef.current !== null) return
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null
-      commitFlush()
+      advanceSheet()
     })
-  }, [commitFlush])
+  }, [advanceSheet])
+
+  useEffect(() => {
+    scheduleNextFrameRef.current = scheduleNextFrame
+  }, [scheduleNextFrame])
 
   const pushStreamingText = useCallback(
     (nextFullText: string) => {
-      latestRawTextRef.current = nextFullText
-      const deltaLen = nextFullText.length - lastFlushedTextRef.current.length
-      if (deltaLen <= 0 && nextFullText === lastFlushedTextRef.current) {
+      targetTextRef.current = nextFullText
+      if (prefersReducedMotion()) {
+        cancelScheduledFlush()
+        displayedLenRef.current = nextFullText.length
+        setStreamingText(nextFullText)
         return
       }
-
-      const now = performance.now()
-      const elapsed = now - lastFlushAtRef.current
-      const hitBlockBreak = deltaLen >= PARAGRAPH_FLUSH_MIN_DELTA && /\n$/.test(nextFullText)
-      const shouldFlushNow =
-        (!hasFlushedFirstRef.current && nextFullText.trim().length >= FIRST_CHUNK_MIN_CHARS) ||
-        deltaLen >= LARGE_DELTA_FLUSH_CHARS ||
-        hitBlockBreak ||
-        (hasFlushedFirstRef.current && elapsed >= CHUNK_FLUSH_INTERVAL_MS)
-
-      if (shouldFlushNow) {
-        if (timerRef.current !== null && typeof window !== "undefined") {
-          window.clearTimeout(timerRef.current)
-          timerRef.current = null
+      if (displayedLenRef.current >= nextFullText.length) {
+        return
+      }
+      if (timerRef.current === null && rafRef.current === null) {
+        if (displayedLenRef.current === 0) {
+          scheduleNextFrame()
+        } else if (typeof window !== "undefined") {
+          timerRef.current = window.setTimeout(() => {
+            timerRef.current = null
+            scheduleNextFrame()
+          }, SHEET_REVEAL_INTERVAL_MS)
         }
-        scheduleFlushInRaf()
-        return
-      }
-
-      if (timerRef.current === null && typeof window !== "undefined") {
-        const waitMs = !hasFlushedFirstRef.current
-          ? FIRST_CHUNK_DELAY_MS
-          : Math.max(16, CHUNK_FLUSH_INTERVAL_MS - elapsed)
-        timerRef.current = window.setTimeout(() => {
-          timerRef.current = null
-          scheduleFlushInRaf()
-        }, waitMs)
       }
     },
-    [scheduleFlushInRaf],
+    [cancelScheduledFlush, scheduleNextFrame],
+  )
+
+  const finishStreamingText = useCallback(
+    (finalText: string, signal?: AbortSignal): Promise<void> => {
+      if (!finalText || signal?.aborted || prefersReducedMotion()) {
+        cancelScheduledFlush()
+        resolvePendingDrain()
+        return Promise.resolve()
+      }
+
+      targetTextRef.current = finalText
+      if (
+        displayedLenRef.current >= finalText.length &&
+        timerRef.current === null &&
+        rafRef.current === null
+      ) {
+        return Promise.resolve()
+      }
+
+      return new Promise<void>((resolve) => {
+        // 先释放前一个可能悬空的等待者
+        resolvePendingDrain()
+
+        const onAbort = () => {
+          cancelScheduledFlush()
+          resolvePendingDrain()
+        }
+
+        drainResolverRef.current = () => {
+          signal?.removeEventListener("abort", onAbort)
+          resolve()
+        }
+        signal?.addEventListener("abort", onAbort, { once: true })
+
+        if (timerRef.current === null && rafRef.current === null) {
+          if (displayedLenRef.current === 0) {
+            scheduleNextFrame()
+          } else if (displayedLenRef.current >= finalText.length) {
+            resolvePendingDrain()
+          } else if (typeof window !== "undefined") {
+            timerRef.current = window.setTimeout(() => {
+              timerRef.current = null
+              scheduleNextFrame()
+            }, SHEET_REVEAL_INTERVAL_MS)
+          }
+        }
+      })
+    },
+    [cancelScheduledFlush, resolvePendingDrain, scheduleNextFrame],
   )
 
   const setStreamingTextImmediate = useCallback(
     (nextFullText: string) => {
       cancelScheduledFlush()
-      latestRawTextRef.current = nextFullText
-      lastFlushedTextRef.current = nextFullText
-      hasFlushedFirstRef.current = Boolean(nextFullText)
-      lastFlushAtRef.current = performance.now()
+      resolvePendingDrain()
+      targetTextRef.current = nextFullText
+      displayedLenRef.current = nextFullText.length
       setStreamingText(nextFullText)
     },
-    [cancelScheduledFlush],
+    [cancelScheduledFlush, resolvePendingDrain],
   )
 
   const resetStreamingText = useCallback(() => {
     cancelScheduledFlush()
-    latestRawTextRef.current = ""
-    lastFlushedTextRef.current = ""
-    hasFlushedFirstRef.current = false
-    lastFlushAtRef.current = 0
+    resolvePendingDrain()
+    targetTextRef.current = ""
+    displayedLenRef.current = 0
     setStreamingText("")
-  }, [cancelScheduledFlush])
+  }, [cancelScheduledFlush, resolvePendingDrain])
 
-  const getLatestRawStreamingText = useCallback(() => latestRawTextRef.current, [])
+  const getLatestRawStreamingText = useCallback(() => targetTextRef.current, [])
 
   useEffect(() => {
     return () => {
       cancelScheduledFlush()
+      resolvePendingDrain()
     }
-  }, [cancelScheduledFlush])
+  }, [cancelScheduledFlush, resolvePendingDrain])
 
   return {
     streamingText,
     pushStreamingText,
+    finishStreamingText,
     setStreamingTextImmediate,
     resetStreamingText,
     getLatestRawStreamingText,

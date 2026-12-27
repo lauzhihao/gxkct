@@ -3,10 +3,11 @@
 /**
  * 聊天视口自动滚动控制器（参考 Google Gemini Web 交互语义）
  *
+ * - 使用 callback ref 感知 Radix Portal 异步挂载的 viewport / content 节点
  * - 打开抽屉 / 切换会话 / 发送新消息：贴底并维持短时 settle 窗口跟随布局变化
  * - 流式输出及结束瞬间：在 DOM 提交与 ResizeObserver 回调中确保最终高度完全滚动到底部
  * - 用户主动上滚（滚轮 / 触摸 / 键盘 / 拖动滚动条）：立即解除跟随并浮现回到底部按钮
- * - 隐藏态（如画布模式收起聊天栏 clientHeight === 0）：忽略事件，不破坏贴底状态
+ * - 隐藏态（如画布模式收起聊天栏 clientHeight === 0）：标记并在恢复时同步底部/浮钮状态
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -41,9 +42,19 @@ export function useChatAutoScroll({
   isStreaming,
   streamingText,
 }: UseChatAutoScrollOptions) {
-  const scrollViewportRef = useRef<HTMLDivElement | null>(null)
-  const messagesContentRef = useRef<HTMLDivElement | null>(null)
+  const viewportNodeRef = useRef<HTMLDivElement | null>(null)
+  const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null)
+  const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
+
+  const scrollViewportRef = useCallback((node: HTMLDivElement | null) => {
+    viewportNodeRef.current = node
+    setViewportEl(node)
+  }, [])
+
+  const messagesContentRef = useCallback((node: HTMLDivElement | null) => {
+    setContentEl(node)
+  }, [])
 
   const isPinnedToBottomRef = useRef(true)
   const lastKnownScrollTopRef = useRef(0)
@@ -55,6 +66,7 @@ export function useChatAutoScroll({
   const wasHiddenRef = useRef(false)
 
   const prevOpenRef = useRef(false)
+  const prevViewportElRef = useRef<HTMLDivElement | null>(null)
   const prevSessionIdRef = useRef(sessionId)
   const prevMessageCountRef = useRef(messageCount)
   const prevStreamingRef = useRef(isStreaming)
@@ -62,7 +74,7 @@ export function useChatAutoScroll({
   isStreamingRef.current = isStreaming
 
   const syncToBottomImmediate = useCallback(() => {
-    const viewport = scrollViewportRef.current
+    const viewport = viewportNodeRef.current
     if (!viewport || viewport.clientHeight === 0) {
       wasHiddenRef.current = true
       return
@@ -90,7 +102,7 @@ export function useChatAutoScroll({
       settleUntilRef.current = performance.now() + PIN_BUTTON_SETTLE_MS
       setShowScrollToBottom(false)
 
-      const viewport = scrollViewportRef.current
+      const viewport = viewportNodeRef.current
       if (!viewport || viewport.clientHeight === 0) return
 
       const effectiveBehavior: ScrollBehavior =
@@ -129,16 +141,14 @@ export function useChatAutoScroll({
     }
   }, [syncToBottomImmediate])
 
-  // 监听用户主动滚动行为与贴底状态变化
+  // 监听真实挂载的 viewportEl 上的用户主动滚动与贴底状态变化
   useEffect(() => {
-    if (!open) return
-    const viewport = scrollViewportRef.current
-    if (!viewport) return
+    if (!open || !viewportEl) return
 
     const handleWheel = (event: WheelEvent) => {
-      if (viewport.clientHeight === 0) return
+      if (viewportEl.clientHeight === 0) return
       if (event.deltaY < -1) {
-        const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+        const maxScrollTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight)
         if (maxScrollTop > OVERFLOW_VISIBLE_THRESHOLD_PX) {
           detachFromBottom(true)
         } else {
@@ -153,12 +163,12 @@ export function useChatAutoScroll({
     }
 
     const handleTouchMove = (event: TouchEvent) => {
-      if (viewport.clientHeight === 0) return
+      if (viewportEl.clientHeight === 0) return
       const startY = touchStartYRef.current
       const currentY = event.touches[0]?.clientY
       if (startY === null || currentY === undefined) return
       if (currentY - startY > 6) {
-        const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+        const maxScrollTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight)
         if (maxScrollTop > OVERFLOW_VISIBLE_THRESHOLD_PX) {
           detachFromBottom(true)
         } else {
@@ -174,7 +184,7 @@ export function useChatAutoScroll({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "PageUp" || event.key === "Home" || event.key === "ArrowUp") {
-        const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
+        const maxScrollTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight)
         if (maxScrollTop > OVERFLOW_VISIBLE_THRESHOLD_PX) {
           detachFromBottom(true)
         } else {
@@ -185,15 +195,15 @@ export function useChatAutoScroll({
     }
 
     const handleScroll = () => {
-      if (viewport.clientHeight === 0) {
+      if (viewportEl.clientHeight === 0) {
         wasHiddenRef.current = true
         return
       }
-      const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
-      const distanceFromBottom = Math.max(0, maxScrollTop - viewport.scrollTop)
+      const maxScrollTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight)
+      const distanceFromBottom = Math.max(0, maxScrollTop - viewportEl.scrollTop)
       const hasOverflow = maxScrollTop > OVERFLOW_VISIBLE_THRESHOLD_PX
-      const movedUp = viewport.scrollTop < lastKnownScrollTopRef.current - 2
-      const contentDidNotShrink = viewport.scrollHeight >= lastKnownScrollHeightRef.current - 2
+      const movedUp = viewportEl.scrollTop < lastKnownScrollTopRef.current - 2
+      const contentDidNotShrink = viewportEl.scrollHeight >= lastKnownScrollHeightRef.current - 2
 
       if (movedUp && contentDidNotShrink && hasOverflow) {
         detachFromBottom(true)
@@ -206,40 +216,44 @@ export function useChatAutoScroll({
         setShowScrollToBottom(hasOverflow && distanceFromBottom > BOTTOM_PIN_THRESHOLD_PX)
       }
 
-      lastKnownScrollTopRef.current = viewport.scrollTop
-      lastKnownScrollHeightRef.current = viewport.scrollHeight
-      lastKnownClientHeightRef.current = viewport.clientHeight
+      lastKnownScrollTopRef.current = viewportEl.scrollTop
+      lastKnownScrollHeightRef.current = viewportEl.scrollHeight
+      lastKnownClientHeightRef.current = viewportEl.clientHeight
     }
 
-    viewport.addEventListener("wheel", handleWheel, { passive: true })
-    viewport.addEventListener("touchstart", handleTouchStart, { passive: true })
-    viewport.addEventListener("touchmove", handleTouchMove, { passive: true })
-    viewport.addEventListener("touchend", handleTouchEnd, { passive: true })
-    viewport.addEventListener("touchcancel", handleTouchEnd, { passive: true })
-    viewport.addEventListener("keydown", handleKeyDown)
-    viewport.addEventListener("scroll", handleScroll, { passive: true })
+    viewportEl.addEventListener("wheel", handleWheel, { passive: true })
+    viewportEl.addEventListener("touchstart", handleTouchStart, { passive: true })
+    viewportEl.addEventListener("touchmove", handleTouchMove, { passive: true })
+    viewportEl.addEventListener("touchend", handleTouchEnd, { passive: true })
+    viewportEl.addEventListener("touchcancel", handleTouchEnd, { passive: true })
+    viewportEl.addEventListener("keydown", handleKeyDown)
+    viewportEl.addEventListener("scroll", handleScroll, { passive: true })
 
     return () => {
-      viewport.removeEventListener("wheel", handleWheel)
-      viewport.removeEventListener("touchstart", handleTouchStart)
-      viewport.removeEventListener("touchmove", handleTouchMove)
-      viewport.removeEventListener("touchend", handleTouchEnd)
-      viewport.removeEventListener("touchcancel", handleTouchEnd)
-      viewport.removeEventListener("keydown", handleKeyDown)
-      viewport.removeEventListener("scroll", handleScroll)
+      viewportEl.removeEventListener("wheel", handleWheel)
+      viewportEl.removeEventListener("touchstart", handleTouchStart)
+      viewportEl.removeEventListener("touchmove", handleTouchMove)
+      viewportEl.removeEventListener("touchend", handleTouchEnd)
+      viewportEl.removeEventListener("touchcancel", handleTouchEnd)
+      viewportEl.removeEventListener("keydown", handleKeyDown)
+      viewportEl.removeEventListener("scroll", handleScroll)
     }
-  }, [open, detachFromBottom])
+  }, [open, viewportEl, detachFromBottom])
 
-  // 监听消息内容与视口尺寸变化（覆盖流式排版增高、输入框展开、窗口缩放、画布收起恢复）
+  // 监听真实挂载的 viewportEl 与 contentEl 尺寸变化
   useLayoutEffect(() => {
-    if (!open || typeof ResizeObserver === "undefined") return
-    const viewport = scrollViewportRef.current
-    const content = messagesContentRef.current
-    if (!viewport) return
+    if (!open || !viewportEl || typeof ResizeObserver === "undefined") return
+
+    if (viewportEl.clientHeight > 0) {
+      lastKnownClientHeightRef.current = viewportEl.clientHeight
+      lastKnownScrollHeightRef.current = viewportEl.scrollHeight
+    } else {
+      wasHiddenRef.current = true
+    }
 
     let pendingRaf: number | null = null
     const observer = new ResizeObserver(() => {
-      if (viewport.clientHeight === 0) {
+      if (viewportEl.clientHeight === 0) {
         wasHiddenRef.current = true
         return
       }
@@ -247,20 +261,23 @@ export function useChatAutoScroll({
       wasHiddenRef.current = false
 
       const viewportHeightChanged =
-        Math.abs(viewport.clientHeight - lastKnownClientHeightRef.current) > 1
+        Math.abs(viewportEl.clientHeight - lastKnownClientHeightRef.current) > 1
       const now = performance.now()
       const shouldAutoFollow =
         isPinnedToBottomRef.current &&
-        (justRestoredFromHidden || isStreamingRef.current || now < settleUntilRef.current || viewportHeightChanged)
+        (justRestoredFromHidden ||
+          isStreamingRef.current ||
+          now < settleUntilRef.current ||
+          viewportHeightChanged)
 
       if (shouldAutoFollow) {
         if (!justRestoredFromHidden && now < smoothTargetUntilRef.current && !isStreamingRef.current) {
           if (pendingRaf === null && typeof window !== "undefined") {
             pendingRaf = window.requestAnimationFrame(() => {
               pendingRaf = null
-              if (isPinnedToBottomRef.current && viewport.clientHeight > 0) {
-                viewport.scrollTo({
-                  top: viewport.scrollHeight,
+              if (isPinnedToBottomRef.current && viewportEl.clientHeight > 0) {
+                viewportEl.scrollTo({
+                  top: viewportEl.scrollHeight,
                   behavior: prefersReducedMotion() ? "auto" : "smooth",
                 })
               }
@@ -271,21 +288,21 @@ export function useChatAutoScroll({
           return
         }
       } else {
-        const maxScrollTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight)
-        const distanceFromBottom = Math.max(0, maxScrollTop - viewport.scrollTop)
+        const maxScrollTop = Math.max(0, viewportEl.scrollHeight - viewportEl.clientHeight)
+        const distanceFromBottom = Math.max(0, maxScrollTop - viewportEl.scrollTop)
         const hasOverflow = maxScrollTop > OVERFLOW_VISIBLE_THRESHOLD_PX
         setShowScrollToBottom(
           !isPinnedToBottomRef.current && hasOverflow && distanceFromBottom > BOTTOM_PIN_THRESHOLD_PX,
         )
       }
 
-      lastKnownClientHeightRef.current = viewport.clientHeight
-      lastKnownScrollHeightRef.current = viewport.scrollHeight
+      lastKnownClientHeightRef.current = viewportEl.clientHeight
+      lastKnownScrollHeightRef.current = viewportEl.scrollHeight
     })
 
-    observer.observe(viewport)
-    if (content) {
-      observer.observe(content)
+    observer.observe(viewportEl)
+    if (contentEl) {
+      observer.observe(contentEl)
     }
 
     return () => {
@@ -294,25 +311,27 @@ export function useChatAutoScroll({
       }
       observer.disconnect()
     }
-  }, [open, syncToBottomImmediate])
+  }, [open, viewportEl, contentEl, syncToBottomImmediate])
 
-  // 处理抽屉打开、会话切换、消息新增、流式更新与流式完成后的贴底同步
+  // 处理抽屉打开、Portal viewport 挂载、会话切换、消息新增、流式更新与流式完成后的贴底同步
   useLayoutEffect(() => {
     const justOpened = open && !prevOpenRef.current
+    const viewportJustMounted = open && viewportEl !== null && prevViewportElRef.current !== viewportEl
     const sessionChanged = open && sessionId !== prevSessionIdRef.current
     const messageAppended = messageCount > prevMessageCountRef.current
     const justCompletedStreaming = prevStreamingRef.current && !isStreaming
 
     prevOpenRef.current = open
+    prevViewportElRef.current = open ? viewportEl : null
     prevSessionIdRef.current = sessionId
     prevMessageCountRef.current = messageCount
     prevStreamingRef.current = isStreaming
 
-    if (!open) {
+    if (!open || !viewportEl) {
       return
     }
 
-    if (justOpened || sessionChanged) {
+    if (justOpened || viewportJustMounted || sessionChanged) {
       isPinnedToBottomRef.current = true
       smoothTargetUntilRef.current = 0
       settleUntilRef.current = performance.now() + OPEN_SETTLE_MS
@@ -341,6 +360,7 @@ export function useChatAutoScroll({
     }
   }, [
     open,
+    viewportEl,
     sessionId,
     messageCount,
     isStreaming,

@@ -479,6 +479,7 @@ export function AiAssistantDrawer({
   const {
     streamingText,
     pushStreamingText,
+    finishStreamingText,
     setStreamingTextImmediate,
     resetStreamingText,
     getLatestRawStreamingText,
@@ -490,6 +491,8 @@ export function AiAssistantDrawer({
   const [streamingIndicatorText, setStreamingIndicatorText] = useState(INDICATOR_DEFAULT_TEXT)
   const [isPreContentIndicatorVisible, setIsPreContentIndicatorVisible] = useState(false)
   const streamingControllerRef = useRef<AbortController | null>(null)
+  const revealSkipControllerRef = useRef<AbortController | null>(null)
+  const networkStreamCompletedRef = useRef(false)
   const hasReceivedContentChunkRef = useRef(false)
   const indicatorMetaRef = useRef<{ source: IndicatorSource; text: string; updatedAt: number }>({
     source: "thinking",
@@ -886,6 +889,7 @@ export function AiAssistantDrawer({
 
       // 2. 刷盘并保留旧会话，仅重置内存态（绝不覆盖历史 localStorage 会话）
       streamingControllerRef.current?.abort()
+      networkStreamCompletedRef.current = false
       flushCanvasToLocal()
       if (sessionIdRef.current) {
         upsertSessionInStorage({
@@ -996,16 +1000,26 @@ export function AiAssistantDrawer({
     resetStreamingText,
   ])
 
-  // [MOD] 当抽屉关闭时，重置初始数据处理标记及临时布局展开态
+  // [MOD] 当抽屉关闭时，中止残留流式任务并重置初始数据处理标记及临时布局展开态
   useEffect(() => {
     if (!open) {
       initialCanvasDataProcessedRef.current = false
+      revealSkipControllerRef.current?.abort()
+      revealSkipControllerRef.current = null
+      streamingControllerRef.current?.abort()
+      streamingControllerRef.current = null
+      networkStreamCompletedRef.current = false
+      setStreamingMessageId(null)
+      resetStreamingText()
+      setStreamingThinking("")
+      setStreamingQueryResults([])
+      setIsRegenerating(false)
       setIsCanvasInteractionLocked(false)
       setIsSidebarExpanded(false)
       setIsDrawerFullscreen(false)
       resetCourseCanvasSaveMonitor()
     }
-  }, [open, resetCourseCanvasSaveMonitor])
+  }, [open, resetCourseCanvasSaveMonitor, resetStreamingText])
 
   // 自动同步当前会话元数据到多会话索引
   const activeCourseName = useMemo(
@@ -1219,6 +1233,7 @@ export function AiAssistantDrawer({
     }
 
     streamingControllerRef.current?.abort()
+    networkStreamCompletedRef.current = false
     flushCanvasToLocal()
     if (sessionId) {
       upsertSessionInStorage({
@@ -1276,6 +1291,7 @@ export function AiAssistantDrawer({
     }
 
     streamingControllerRef.current?.abort()
+    networkStreamCompletedRef.current = false
     if (!options?.skipOutgoingSave) {
       flushCanvasToLocal()
       if (sessionId) {
@@ -1389,6 +1405,7 @@ export function AiAssistantDrawer({
 
     if (targetId === sessionId) {
       streamingControllerRef.current?.abort()
+      networkStreamCompletedRef.current = false
       clearCanvas()
       resetInMemoryPersistence()
       resetCourseCanvasSaveMonitor()
@@ -1416,6 +1433,7 @@ export function AiAssistantDrawer({
     }
 
     streamingControllerRef.current?.abort()
+    networkStreamCompletedRef.current = false
     clearAllSessionsFromStorage(resolvedUserId)
     idsToDelete.forEach((id) => {
       deleteSessionPersistence(id)
@@ -1496,6 +1514,7 @@ export function AiAssistantDrawer({
   useEffect(() => {
     return () => {
       streamingControllerRef.current?.abort()
+      networkStreamCompletedRef.current = false
     }
   }, [])
 
@@ -1705,6 +1724,7 @@ export function AiAssistantDrawer({
     streamingControllerRef.current?.abort()
     const controller = resetSSEController()
     streamingControllerRef.current = controller
+    networkStreamCompletedRef.current = false
 
     const accumulatedQueryResults: QueryResultPayload[] = []
     // 创建消息提交函数（默认持久化本次流式累积的 queryResults）
@@ -1918,10 +1938,28 @@ export function AiAssistantDrawer({
         ? (thinkingState.latest || result.thinking || '')
         : (thinkingState.accumulated || result.thinking || '')
       commitAssistantContent(finalContent, finalThinking || undefined, isPartial ? "partial" : "completed")
-
-      if (streamingControllerRef.current === controller) {
-        streamingControllerRef.current = null
+      networkStreamCompletedRef.current = true
+      if (!isPartial && !sseErrorMessage && finalContent) {
+        markStreamingContentStarted()
+        const revealController = new AbortController()
+        revealSkipControllerRef.current = revealController
+        const onOuterAbort = () => revealController.abort()
+        controller.signal.addEventListener("abort", onOuterAbort, { once: true })
+        try {
+          await finishStreamingText(finalContent, revealController.signal)
+        } finally {
+          controller.signal.removeEventListener("abort", onOuterAbort)
+          if (revealSkipControllerRef.current === revealController) {
+            revealSkipControllerRef.current = null
+          }
+        }
       }
+      if (controller.signal.aborted || streamingControllerRef.current !== controller) {
+        return
+      }
+
+      streamingControllerRef.current = null
+      networkStreamCompletedRef.current = false
       setStreamingMessageId(null)
       resetStreamingText()
       setStreamingQueryResults([])
@@ -1940,6 +1978,7 @@ export function AiAssistantDrawer({
 
       console.log(`[${config.logPrefix}] ${isPartial ? "部分完成" : "完成"}`)
     } catch (error) {
+      networkStreamCompletedRef.current = false
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
         // 必须结束占位消息；否则聊天记录会永久停留在“生成中”。
@@ -1984,7 +2023,7 @@ export function AiAssistantDrawer({
 
       console.error(`[${config.logPrefix}] 失败:`, error)
     }
-  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, applySSECanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, rotateSessionOnForbidden, pinAndScrollToBottom, pushStreamingText, setStreamingTextImmediate, resetStreamingText])
+  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, applySSECanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, rotateSessionOnForbidden, pinAndScrollToBottom, pushStreamingText, finishStreamingText, setStreamingTextImmediate, resetStreamingText])
 
   const restoreRegenerateTargetSelection = useCallback((targetId?: string | null) => {
     if (typeof targetId !== "string" || targetId.length === 0) {
@@ -2358,9 +2397,20 @@ export function AiAssistantDrawer({
 
   // 停止生成处理函数
   const handleStopGeneration = useCallback(async () => {
+    const wasNetworkDone = networkStreamCompletedRef.current
+    if (wasNetworkDone) {
+      // 仅跳过分片收尾动画，让主流程继续执行 clearLinkedElementLoading / relayoutElements / onComplete
+      revealSkipControllerRef.current?.abort()
+      revealSkipControllerRef.current = null
+      setRegenerateTag(null)
+      return
+    }
     // 取消流式请求
+    revealSkipControllerRef.current?.abort()
+    revealSkipControllerRef.current = null
     streamingControllerRef.current?.abort()
     streamingControllerRef.current = null
+    networkStreamCompletedRef.current = false
 
     // 保存当前流式消息ID和已累积内容（在清除状态之前）
     const currentStreamingId = streamingMessageId
@@ -2527,6 +2577,7 @@ export function AiAssistantDrawer({
     streamingControllerRef.current?.abort()
     const controller = resetSSEController()
     streamingControllerRef.current = controller
+    networkStreamCompletedRef.current = false
 
     const accumulatedQueryResults: QueryResultPayload[] = []
     // 使用工具函数创建消息提交器（默认持久化本次流式累积的 queryResults）
@@ -2762,9 +2813,27 @@ export function AiAssistantDrawer({
         finalThinking || undefined,
         isCompatibleFailed ? "failed" : isPartial ? "partial" : "completed",
       )
-      if (streamingControllerRef.current === controller) {
-        streamingControllerRef.current = null
+      networkStreamCompletedRef.current = true
+      if (!isPartial && !isCompatibleFailed && !sseErrorMessage && finalContent) {
+        markStreamingContentStarted()
+        const revealController = new AbortController()
+        revealSkipControllerRef.current = revealController
+        const onOuterAbort = () => revealController.abort()
+        controller.signal.addEventListener("abort", onOuterAbort, { once: true })
+        try {
+          await finishStreamingText(finalContent, revealController.signal)
+        } finally {
+          controller.signal.removeEventListener("abort", onOuterAbort)
+          if (revealSkipControllerRef.current === revealController) {
+            revealSkipControllerRef.current = null
+          }
+        }
       }
+      if (controller.signal.aborted || streamingControllerRef.current !== controller) {
+        return
+      }
+      streamingControllerRef.current = null
+      networkStreamCompletedRef.current = false
       setStreamingMessageId(null)
       resetStreamingText()
       setStreamingQueryResults([])
@@ -2774,6 +2843,7 @@ export function AiAssistantDrawer({
       relayoutElements()
       // 不清空思考内容，保留显示"思考完毕"状态
     } catch (error) {
+      networkStreamCompletedRef.current = false
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
         commitAssistantContent("已取消本次 AI 响应。", undefined, "cancelled")
@@ -2812,7 +2882,7 @@ export function AiAssistantDrawer({
         relayoutElements()
       }
     }
-  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden, enterCanvasMode, pinAndScrollToBottom, pushStreamingText, setStreamingTextImmediate, resetStreamingText])
+  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden, enterCanvasMode, pinAndScrollToBottom, pushStreamingText, finishStreamingText, setStreamingTextImmediate, resetStreamingText])
 
   // 连接菜单处理器
   const handleConnectionMenuSelect = useMemo(
