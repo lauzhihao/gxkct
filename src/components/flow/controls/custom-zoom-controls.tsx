@@ -162,7 +162,7 @@ export function CustomZoomControls({
 
   return (
     <TooltipProvider delayDuration={0}>
-      <Panel position="bottom-right" className="flex items-center gap-1 bg-white border border-gray-200 rounded-lg shadow-sm p-1">
+      <Panel position="bottom-right" className="flex max-w-[calc(100%-24px)] items-center gap-1 overflow-x-auto bg-white border border-gray-200 rounded-lg shadow-sm p-1">
         <ControlTooltip label="缩小">
           <button
             onClick={handleZoomOut}

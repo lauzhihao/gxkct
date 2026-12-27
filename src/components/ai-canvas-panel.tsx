@@ -293,6 +293,7 @@ function AiCanvasPanelInner({
   const [expandedCoursePointPanelIds, setExpandedCoursePointPanelIds] = useState<Set<string>>(new Set())
   const containerRef = useRef<HTMLDivElement>(null)
   const [isContainerSizeReady, setIsContainerSizeReady] = useState(false)
+  const [isCompactCanvas, setIsCompactCanvas] = useState(false)
 
   useEffect(() => {
     const containerEl = containerRef.current
@@ -301,6 +302,7 @@ function AiCanvasPanelInner({
     const updateContainerReadyState = () => {
       const { width, height } = containerEl.getBoundingClientRect()
       setIsContainerSizeReady(width > 0 && height > 0)
+      setIsCompactCanvas(width > 0 && width < 560)
     }
 
     updateContainerReadyState()
@@ -1036,7 +1038,7 @@ function AiCanvasPanelInner({
             )}
 
             {/* 小地图 */}
-            {showMiniMap && !isBuilding && (
+            {showMiniMap && !isBuilding && !isCompactCanvas && (
               <MiniMap
                 nodeColor={nodeColor}
                 nodeStrokeWidth={3}
