@@ -49,7 +49,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/shared/components/ui/breadcrumb"
-import type { ChatMessage, MessageAttachment, AiAssistantDrawerProps, FillProgress, FillProgressType } from "@/types/ai-assistant"
+import type { ChatMessage, MessageAttachment, AiAssistantDrawerProps, FillProgress, FillProgressType, QueryResultPayload } from "@/types/ai-assistant"
 import {
   AI_API_CONFIG,
   STORAGE_KEYS,
@@ -297,25 +297,25 @@ function formatStatusIndicator(status: StatusEventMessage): string {
   const event = String(status.event ?? "")
   const node = String(status.node ?? "")
   const tool = status.tool?.trim()
-  const displayName = tool ? (TOOL_NAME_MAP[tool] || tool) : ""
+  const displayName = tool ? (TOOL_NAME_MAP[tool] || "") : ""
 
   if (event === "call") {
-    return displayName ? `正在调用 ${displayName}...` : "正在调用工具..."
+    return displayName ? `正在调用 ${displayName}...` : "正在整理数据..."
   }
   if (event === "result") {
-    return displayName ? `${displayName} 执行完成` : "工具执行完成"
+    return displayName ? `${displayName} 执行完成` : "数据整理完成"
   }
   if (node === "tools" && event === "start") {
-    return "正在执行工具链..."
+    return "正在整理数据..."
   }
   if (node === "tools" && event === "end") {
-    return "工具链执行完成"
+    return "数据整理完成"
   }
   if (event === "start") {
-    return node ? `正在执行 ${node}...` : "正在执行任务..."
+    return "正在处理中..."
   }
   if (event === "end") {
-    return node ? `${node} 执行完成` : "任务执行完成"
+    return "处理完成"
   }
 
   return "正在处理中..."
@@ -433,6 +433,7 @@ export function AiAssistantDrawer({
   }, [])
   const [streamingText, setStreamingText] = useState("")
   const [streamingThinking, setStreamingThinking] = useState("")
+  const [streamingQueryResults, setStreamingQueryResults] = useState<QueryResultPayload[]>([])
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null)
   const [isThinkingExpanded, setIsThinkingExpanded] = useState(false)
   const [streamingIndicatorText, setStreamingIndicatorText] = useState(INDICATOR_DEFAULT_TEXT)
@@ -817,7 +818,7 @@ export function AiAssistantDrawer({
       const courseWelcomeMessage: ChatMessage = {
         id: `welcome_${Date.now()}`,
         role: "assistant",
-        content: "你好，我是高校课程通的 AI 助手，可以帮助你分析课程结构，优化课程信息，更新三级矩阵。",
+        content: "你好，我是课程通 AI 助理，可以帮助你分析课程结构，优化课程信息，更新三级矩阵。",
         timestamp: Date.now(),
       }
       const newMessages = [courseWelcomeMessage]
@@ -1002,6 +1003,7 @@ export function AiAssistantDrawer({
     setStreamingMessageId(null)
     setStreamingText("")
     setStreamingThinking("")
+    setStreamingQueryResults([])
     // 重置画布展开状态
     setIsCanvasExpanded(false)
     hasTriggeredExpandRef.current = false
@@ -1219,6 +1221,7 @@ export function AiAssistantDrawer({
     setStreamingMessageId(aiMessageId)
     setStreamingText("")
     setStreamingThinking("")
+    setStreamingQueryResults([])
     setIsThinkingExpanded(false)
 
     // 重置 AbortController（使用 useSSEStream 提供的方法）
@@ -1246,6 +1249,7 @@ export function AiAssistantDrawer({
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
+    const accumulatedQueryResults: QueryResultPayload[] = []
     let appliedCanvasEventCount = 0
     let generatedProjectMatrixCanvasCount = 0
     let chapterPanelIdFromStream = ''
@@ -1498,6 +1502,13 @@ export function AiAssistantDrawer({
         onGenerationSummary: (summary) => {
           generationSummary = summary
         },
+        onQueryResultEvent: (event) => {
+          const item: QueryResultPayload = event.tool && !event.data.tool
+            ? { ...event.data, tool: event.tool }
+            : event.data
+          accumulatedQueryResults.push(item)
+          setStreamingQueryResults([...accumulatedQueryResults])
+        },
         onProgressEvent: (progress) => {
           const progressLine = `[${progress.current}/${progress.total}] ${progress.message}`
           setLatestThinkingMessage(thinkingState, progressLine, setStreamingThinking)
@@ -1538,6 +1549,7 @@ export function AiAssistantDrawer({
         finalContent,
         finalThinking || undefined,
         isPartial ? "partial" : "completed",
+        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
       )
 
       if (streamingControllerRef.current === controller) {
@@ -1545,6 +1557,7 @@ export function AiAssistantDrawer({
       }
       setStreamingMessageId(null)
       setStreamingText('')
+      setStreamingQueryResults([])
       setIsRegenerating(false)
 
       // [MOD] 清除本次 SSE 创建的元素 loading 状态
@@ -1563,12 +1576,18 @@ export function AiAssistantDrawer({
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
         // 必须结束占位消息；否则聊天记录会永久停留在“生成中”。
-        commitAssistantContent(config.cancelMessage, undefined, "cancelled")
+        commitAssistantContent(
+          config.cancelMessage,
+          undefined,
+          "cancelled",
+          accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
+        )
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
         setStreamingText('')
+        setStreamingQueryResults([])
         setIsRegenerating(false)
         setIsPreContentIndicatorVisible(false)
         // [MOD] 中止时也清除 loading 状态
@@ -1584,13 +1603,19 @@ export function AiAssistantDrawer({
         generationErrorType,
         generatedProjectMatrixCanvasCount,
       )
-      commitAssistantContent(fallback, undefined, generationStatus)
+      commitAssistantContent(
+        fallback,
+        undefined,
+        generationStatus,
+        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
+      )
 
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
       setStreamingText('')
+      setStreamingQueryResults([])
       setIsRegenerating(false)
       setIsPreContentIndicatorVisible(false)
       // [MOD] 错误时也清除 loading 状态
@@ -1981,6 +2006,7 @@ export function AiAssistantDrawer({
     const currentStreamingId = streamingMessageId
     const accumulatedContent = streamingText
     const accumulatedThinking = streamingThinking
+    const stoppedQueryResults = streamingQueryResults
 
     // 更新正在流式生成的消息，将其标记为已完成
     if (currentStreamingId) {
@@ -1988,7 +2014,13 @@ export function AiAssistantDrawer({
       setChatMessages((prev) => {
         const updatedMessages = prev.map((message) =>
           message.id === currentStreamingId
-            ? { ...message, content: finalContent, thinking: accumulatedThinking || undefined, isStreaming: false }
+            ? {
+                ...message,
+                content: finalContent,
+                thinking: accumulatedThinking || undefined,
+                isStreaming: false,
+                ...(stoppedQueryResults.length > 0 ? { queryResults: stoppedQueryResults } : {}),
+              }
             : message
         )
         // 保存到 localStorage
@@ -2003,6 +2035,7 @@ export function AiAssistantDrawer({
     setStreamingMessageId(null)
     setStreamingText('')
     setStreamingThinking('')
+    setStreamingQueryResults([])
     setIsRegenerating(false)
     setRegenerateTag(null)
 
@@ -2023,7 +2056,7 @@ export function AiAssistantDrawer({
     }
 
     console.log("[停止生成] 用户手动停止了生成")
-  }, [streamingMessageId, streamingText, streamingThinking, sessionId])
+  }, [streamingMessageId, streamingText, streamingThinking, streamingQueryResults, sessionId])
 
   // 处理发送聊天消息
   const handleSendMessage = useCallback(async () => {
@@ -2121,6 +2154,7 @@ export function AiAssistantDrawer({
     setStreamingMessageId(aiMessageId)
     setStreamingText("")
     setStreamingThinking("")
+    setStreamingQueryResults([])
     setIsThinkingExpanded(false)
 
     // 重置 AbortController（使用 useSSEStream 提供的方法）
@@ -2142,6 +2176,7 @@ export function AiAssistantDrawer({
     const sseErrorMessages: string[] = []
     let generationSummary: GenerationSummaryEventMessage | null = null
     let generationErrorType = ''
+    const accumulatedQueryResults: QueryResultPayload[] = []
     let appliedCanvasEventCount = 0
     let generatedProjectMatrixCanvasCount = 0
     let sawProjectMatrixFailureWarning = false
@@ -2413,6 +2448,13 @@ export function AiAssistantDrawer({
         onGenerationSummary: (summary) => {
           generationSummary = summary
         },
+        onQueryResultEvent: (event) => {
+          const item: QueryResultPayload = event.tool && !event.data.tool
+            ? { ...event.data, tool: event.tool }
+            : event.data
+          accumulatedQueryResults.push(item)
+          setStreamingQueryResults([...accumulatedQueryResults])
+        },
         onContentChunk: (content) => {
           if (content.trim()) {
             markStreamingContentStarted()
@@ -2462,12 +2504,14 @@ export function AiAssistantDrawer({
         finalContent,
         finalThinking || undefined,
         isCompatibleFailed ? "failed" : isPartial ? "partial" : "completed",
+        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
       )
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
       setStreamingText('')
+      setStreamingQueryResults([])
       // [MOD] 清除本次 SSE 创建的元素 loading 状态
       clearLinkedElementLoading()
       // SSE 结束后统一重定位画布元素（项目矩阵在流式阶段不做居中，此处统一重排）
@@ -2476,12 +2520,18 @@ export function AiAssistantDrawer({
     } catch (error) {
       // AbortError 已在 processStream 内部处理并抛出，这里需要捕获
       if (error instanceof Error && error.name === 'AbortError') {
-        commitAssistantContent("已取消本次 AI 响应。", undefined, "cancelled")
+        commitAssistantContent(
+          "已取消本次 AI 响应。",
+          undefined,
+          "cancelled",
+          accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
+        )
         if (streamingControllerRef.current === controller) {
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
         setStreamingText('')
+        setStreamingQueryResults([])
         setIsPreContentIndicatorVisible(false)
         // [MOD] 中止时也清除 loading 状态
         clearLinkedElementLoading()
@@ -2496,12 +2546,18 @@ export function AiAssistantDrawer({
         generationErrorType,
         generatedProjectMatrixCanvasCount,
       )
-      commitAssistantContent(fallback, undefined, generationStatus)
+      commitAssistantContent(
+        fallback,
+        undefined,
+        generationStatus,
+        accumulatedQueryResults.length > 0 ? accumulatedQueryResults : undefined,
+      )
       if (streamingControllerRef.current === controller) {
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
       setStreamingText('')
+      setStreamingQueryResults([])
       setIsPreContentIndicatorVisible(false)
       // [MOD] 错误时也清除 loading 状态
       clearLinkedElementLoading()
@@ -2556,7 +2612,7 @@ export function AiAssistantDrawer({
         className={`ai-drawer-content p-0 bg-background border-border/40 transition-[width] duration-500 ease-out ${
           isCanvasExpanded
             ? "!w-screen !max-w-none"
-            : "!w-[605px] sm:!w-[692px] lg:!w-[749px] xl:!w-[807px] 2xl:!w-[864px] sm:!max-w-none lg:!max-w-none 2xl:!max-w-none max-w-[90vw]"
+            : "!w-full !max-w-full sm:!max-w-full border-l-0 sm:border-l sm:!w-[692px] lg:!w-[749px] xl:!w-[807px] 2xl:!w-[864px]"
         }`}
       >
         <div
@@ -2581,13 +2637,13 @@ export function AiAssistantDrawer({
             <SheetTitle className="text-left text-xl font-semibold flex items-center gap-2">
               <Image
                 src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAE4AAAAqCAMAAAAqEZ1jAAAAAXNSR0IArs4c6QAAAAlwSFlzAAAhOAAAITgBRZYxYAAAAKJQTFRFAAAAenb/RpP/k2j/XXf7cXX6P5z7i2n8W3j7ZHP7jmn9VID7Qpf8jWn8Xnr6iWr8YHb7i2n8RJb9dWz8WXr8mWj9RpP8W3n8bW/8l2j+QJz9Q5f9ToT8fWv9ZW/8lWj9VID8YnX7Pp79QZr9pWb+RJT8m2f9k2j9SYz8jWn9hmr8UIT8fmv8VX78Xnn7d2z8ZHT7WHr7bm77Xnb7Z3D7YHH7RJOQRAAAACJ0Uk5TABAgICAwQEBAWF5gZXBwgICbn5+fo7+/vsLP39/f3urv73XwOA8AAAKfSURBVHja7dbJcuIwFIXhIzCxMTMNcdwMDoMZY4NxeP9X66srEckYQlPVvcvPBhZ8dVSIAvz03xNV/Luq4Xq9Hgo8nfDqjXq97hS1yXZNhXg2Z3o+f1KnLqx62y17Pp5smp+158EUaW6I52rkxLF3eoNpt1Ne+bR+Fd8U5Oc8Px6P5M0Evgq11ytpy0jgbk6e5cSxd2pb7yKOikpTouWyhbsNMsnpefZpOzsCI7c8brkM74/LqFSC7HkwVTu9lsB14ZJy745LlDdV5+3iQTXC7s9z3pNEggOh9s3woOFqJT2BmzUSLnMQEEeeh2+rkraiOrjZeL+XXEBwyp71Ybg+hWL+iltGt8ftKQI9QMzSlDxz9VofssIMdxitdJEvbo3jxqAGKXtt6N4OkpvgkmiFa50Ch1UU8zab/Ya4Br/IUnnewHCHg+FEh7/ExUIXdq+KG4N7z3hfzXDkaa5FmGpdMENrYWWjaoDrJtJLu4ajFFfbUduryN1ue4brb2KpjSvgvETe53R24U6Ggz+RYJnsCTMujmMJ9qELErkv9y7cyXAGtNCoI2Dqx9ymAl1bcYMLJ2NO5fZ2dmHLxiBGrJlxEAl7M1HkTFUzseeiWHOxYK+CrwLltRX3qTk7/4PbTXDdaBHLxytMdcllaaA56U1RSEyU56M0jotfYBLvynM091ni0GGtPO73nLkR7AaK6yqOKnG1g+wXrnqZz9nrw87bszdjjn/dDGffbgdX9YmT4HykaoLTp/UABGfyypx7a1yFNb0wpl7BddW8geSO5JU5TE63xhmOPb2uok8reN1Nrn4qjQNBlmfdvkB5beaoMgdP4LpFgbNuX3svtSwABoZ7WPOKa0Inxgl7DurMdfFXVV7savjK8WQ1/cz5+Q9e7A/jUZeiPQO0fwAAAABJRU5ErkJggg=="
-                alt="AI 助手"
+                alt="课程通 AI 助理"
                 width={32}
                 height={32}
                 className="object-contain"
                 unoptimized
               />
-              课程开发AI助手
+              课程通 AI 助理
             </SheetTitle>
             <div className="flex items-center justify-end text-left">
               <div className="flex items-center gap-2 shrink-0">
@@ -2690,6 +2746,7 @@ export function AiAssistantDrawer({
                     isStreaming={isCurrentStreaming}
                     streamingText={isCurrentStreaming ? streamingText : undefined}
                     streamingThinking={isCurrentStreaming ? streamingThinking : undefined}
+                    streamingQueryResults={isCurrentStreaming ? streamingQueryResults : undefined}
                     isThinkingExpanded={isThinkingExpanded}
                     onThinkingToggle={() => setIsThinkingExpanded(!isThinkingExpanded)}
                     greetingForMessage={greetingForMessage}

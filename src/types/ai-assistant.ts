@@ -3,6 +3,9 @@
  */
 
 import type { TreeNode } from "./index"
+import type { QueryResultPayload } from "@/components/canvas-elements/types"
+
+export type { QueryResultPayload }
 
 /**
  * 消息附件类型
@@ -48,6 +51,8 @@ export interface ChatMessage {
   attachment?: MessageAttachment
   /** [MOD] 关联的画布元素（用于联动卡片） */
   linkedElement?: LinkedElementInfo
+  /** 确定性只读查询结果（表格与溯源头） */
+  queryResults?: QueryResultPayload[]
 }
 
 /**

@@ -631,6 +631,42 @@ export interface GenerationSummaryEventMessage {
 }
 
 /**
+ * 确定性结构化查询结果载荷（由 MCP read-only query_result SSE 事件下发）
+ */
+export interface QueryResultPayload {
+  entity?: string
+  mode?: string
+  collegeId?: number | null
+  semesterId?: number | null
+  totalVisibleCourses?: number
+  totalMatched?: number
+  matchedShareOfVisibleCourses?: number | null
+  returnedCount?: number
+  truncated?: boolean
+  scanTruncated?: boolean
+  filterApplied?: boolean
+  columns?: string[]
+  executedTables?: string[]
+  scopeMode?: string
+  summary?: Record<string, unknown>
+  rows?: Array<Record<string, unknown>>
+  groups?: Array<Record<string, unknown>>
+  appliedFilters?: Record<string, unknown>
+  warnings?: string[]
+  explainGuard?: Record<string, unknown> | null
+  tool?: string
+}
+
+/**
+ * SSE query_result 事件消息结构
+ */
+export interface QueryResultEventMessage {
+  type: "query_result"
+  tool?: string
+  data: QueryResultPayload
+}
+
+/**
  * SSE error事件消息结构
  */
 export interface ErrorEventMessage {
@@ -667,6 +703,7 @@ export type SSEEventMessage =
   | ModeEventMessage
   | WarningEventMessage
   | GenerationSummaryEventMessage
+  | QueryResultEventMessage
   | ErrorEventMessage
 
 // ============ 类型判断函数 ============
@@ -764,6 +801,22 @@ export function isGenerationSummaryEvent(
     typeof candidate.fallback === "number" &&
     typeof candidate.failed === "number" &&
     Array.isArray(candidate.failures)
+  )
+}
+
+/**
+ * 判断是否为 query_result 事件
+ */
+export function isQueryResultEvent(parsed: unknown): parsed is QueryResultEventMessage {
+  if (typeof parsed !== "object" || parsed === null) {
+    return false
+  }
+  const candidate = parsed as Record<string, unknown>
+  return (
+    candidate.type === "query_result" &&
+    typeof candidate.data === "object" &&
+    candidate.data !== null &&
+    !Array.isArray(candidate.data)
   )
 }
 

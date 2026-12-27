@@ -4,7 +4,7 @@
  * 用于创建和管理聊天消息
  */
 
-import type { ChatMessage, MessageAttachment, LinkedElementInfo } from "@/types/ai-assistant"
+import type { ChatMessage, MessageAttachment, LinkedElementInfo, QueryResultPayload } from "@/types/ai-assistant"
 import { CanvasComponentType } from "@/components/canvas-elements/types"
 
 /**
@@ -58,12 +58,24 @@ export function createMessageCommitter(
   sessionId: string,
   setChatMessages: React.Dispatch<React.SetStateAction<ChatMessage[]>>,
   saveToStorage: (sessionId: string, messages: ChatMessage[]) => void
-): (content: string, thinking?: string, generationStatus?: ChatMessage["generationStatus"]) => void {
-  return (content: string, thinking?: string, generationStatus = "completed") => {
+): (
+  content: string,
+  thinking?: string,
+  generationStatus?: ChatMessage["generationStatus"],
+  queryResults?: QueryResultPayload[]
+) => void {
+  return (content: string, thinking?: string, generationStatus = "completed", queryResults?: QueryResultPayload[]) => {
     setChatMessages((prev) => {
       const updatedMessages = prev.map((message) =>
         message.id === aiMessageId
-          ? { ...message, content, thinking, isStreaming: false, generationStatus }
+          ? {
+              ...message,
+              content,
+              thinking,
+              isStreaming: false,
+              generationStatus,
+              ...(queryResults && queryResults.length > 0 ? { queryResults } : {}),
+            }
           : message
       )
       saveToStorage(sessionId, updatedMessages)

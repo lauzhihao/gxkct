@@ -13,6 +13,7 @@ export {
   isModeEvent,
   isWarningEvent,
   isGenerationSummaryEvent,
+  isQueryResultEvent,
   isErrorEvent,
   isOpenAIChunk,
   // 兼容旧代码（已废弃）
@@ -66,6 +67,8 @@ export type {
   GenerationSummaryStatus,
   GenerationFailureDetail,
   GenerationSummaryEventMessage,
+  QueryResultPayload,
+  QueryResultEventMessage,
   ErrorEventMessage,
   SSEEventMessage,
   // 兼容旧代码（已废弃）
