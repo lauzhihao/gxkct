@@ -3,7 +3,7 @@
 import "./ai-assistant.css"
 import { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import Image from "next/image"
-import { Plus, Copy, Check, FileText, X } from "lucide-react"
+import { Copy, Check, FileText, X, Maximize2, Minimize2, MessageSquare, Workflow } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet"
 import {
@@ -39,7 +39,7 @@ import { useCanvasPersistence } from "@/shared/hooks/use-canvas-persistence"
 import { useSSEStream } from "@/shared/hooks/use-sse-stream"
 import { useFileDrag } from "@/shared/hooks/use-file-drag"
 import { canvasApi } from "@/lib/api/canvas-api"
-import { getStoredAuthUser, getStoredSemesterContext } from "@/lib/api/auth-config"
+import { getStoredAuthUser, getStoredSemesterContext, type AuthUser } from "@/lib/api/auth-config"
 import { toast } from "sonner"
 import { ScrollArea } from "@/shared/components/ui/scroll-area"
 import {
@@ -72,9 +72,18 @@ import {
   generateSessionId,
   loadSessionFromStorage,
   saveSessionToStorage,
+  listSessionsFromStorage,
+  loadSessionByIdFromStorage,
+  upsertSessionInStorage,
+  deleteSessionFromStorage,
+  clearAllSessionsFromStorage,
+  loadCanvasLayoutPreference,
+  saveCanvasLayoutPreference,
+  type ChatSessionMeta,
 } from "./ai-assistant/session-utils"
 import { ChatMessageItem } from "./ai-assistant/chat-message-item"
 import { ChatInputArea } from "./ai-assistant/chat-input-area"
+import { AiAssistantSidebar } from "./ai-assistant/ai-assistant-sidebar"
 import {
   createConnectionMenuHandler,
   getChapterGenerationReadiness,
@@ -82,7 +91,7 @@ import {
 } from "./ai-assistant/connection-menu-handlers"
 import { GeminiDemoDrawer } from "./ai-assistant/gemini-demo-drawer"
 import { useDebugMode } from "@/shared/hooks/use-debug-mode"
-import type { CourseMatrixData } from "./canvas-elements/types"
+import type { CanvasElementData, CourseMatrixData } from "./canvas-elements/types"
 import { getCourseMatrixObjectiveReferenceIssues } from "@/lib/utils/course-matrix-objective-references"
 
 // CanvasComponentType 到 FlowNodeType 的映射（用于获取颜色配置）
@@ -369,6 +378,14 @@ function resolveFillProgressTypeFromProgress(
   return PROGRESS_STAGE_ROUTE_MAP[String(progress.stage || "")] || null
 }
 
+function extractCourseNameFromElements(elements: CanvasElementData[]): string | null {
+  const courseInfo = elements.find((el) => el.type === CanvasComponentType.COURSE_INFO)
+  const rawName = (courseInfo?.data as { name?: unknown } | undefined)?.name
+  if (typeof rawName !== "string") return null
+  const trimmed = rawName.trim()
+  return trimmed || null
+}
+
 function resolveAIRequestContext(
   canvasOssKey?: string | null,
 ): Pick<AIRequestPayload, "collegeId" | "semesterId" | "activePage"> {
@@ -402,10 +419,18 @@ export function AiAssistantDrawer({
   initialCanvasData = null,
 }: AiAssistantDrawerProps) {
   const showGeminiEntry = useDebugMode()
-  const isCourseDetailCanvas = initialCanvasData !== null
   const [isGeminiDemoOpen, setIsGeminiDemoOpen] = useState(false)
   const [inputMessage, setInputMessage] = useState("")
   const [isInputExpanded, setIsInputExpanded] = useState(false)
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
+  const [isDrawerFullscreen, setIsDrawerFullscreen] = useState(false)
+  const [isChatPaneCollapsed, setIsChatPaneCollapsed] = useState(false)
+  const [sessions, setSessions] = useState<ChatSessionMeta[]>([])
+  const [isActiveCourseDetailSession, setIsActiveCourseDetailSession] = useState(initialCanvasData !== null)
+  const [authProfile, setAuthProfile] = useState<AuthUser | null>(null)
+  const resolvedUserName = authProfile?.userName || userName
+  const resolvedUserAvatar = authProfile?.avatar ?? null
+  const resolvedUserId = authProfile?.id ?? null
 
   // 文件拖拽 Hook
   const {
@@ -427,12 +452,26 @@ export function AiAssistantDrawer({
   const [canvasBuildProgress, setCanvasBuildProgress] = useState<{ loaded: number; total: number; stage: string; etaSeconds?: number | null } | null>(null)
   const [layoutMode, setLayoutMode] = useState<CanvasLayoutMode>("horizontal")
 
-  // 客户端初始化：从localStorage读取会话数据
+  // 客户端初始化：从localStorage读取会话数据、用户资料、历史索引与画布布局偏好
   useEffect(() => {
+    const authUser = getStoredAuthUser()
+    setAuthProfile(authUser)
     const { sessionId: storedSessionId, messages } = loadSessionFromStorage()
+    const initialSessions = listSessionsFromStorage(authUser?.id ?? null)
+    const activeMeta = initialSessions.find((item) => item.id === storedSessionId)
     setSessionId(storedSessionId)
     setChatMessages(messages)
+    setSessions(initialSessions)
+    setLayoutMode(loadCanvasLayoutPreference())
+    if (initialCanvasData === null && activeMeta?.isCourseDetailSession) {
+      setIsActiveCourseDetailSession(true)
+    }
     setIsInitialized(true)
+  }, [initialCanvasData])
+
+  const handleLayoutModeChange = useCallback((mode: CanvasLayoutMode) => {
+    setLayoutMode(mode)
+    saveCanvasLayoutPreference(mode)
   }, [])
   const [streamingText, setStreamingText] = useState("")
   const [streamingThinking, setStreamingThinking] = useState("")
@@ -523,6 +562,13 @@ export function AiAssistantDrawer({
   const [isCanvasExpanded, setIsCanvasExpanded] = useState(false)
   const hasTriggeredExpandRef = useRef(false) // 防止重复触发
 
+  const enterCanvasMode = useCallback(() => {
+    hasTriggeredExpandRef.current = true
+    setIsCanvasExpanded(true)
+    setIsSidebarExpanded(false)
+    setIsChatPaneCollapsed(true)
+  }, [])
+
   // sessionId复制状态
   const [sessionIdCopied, setSessionIdCopied] = useState(false)
 
@@ -609,7 +655,10 @@ export function AiAssistantDrawer({
     updateCanvasData,
     forceUpload: forceCanvasUpload,
     loadFromLocal: loadCanvasFromLocal,
-    clearPersistence: clearCanvasPersistence,
+    flushToLocal: flushCanvasToLocal,
+    resetInMemoryPersistence,
+    loadFromLocalBySessionId,
+    deleteSessionPersistence,
   } = useCanvasPersistence({
     sessionId,
     autoUpload: true,
@@ -646,6 +695,26 @@ export function AiAssistantDrawer({
   useEffect(() => {
     canvasSelectedIdRef.current = canvasSelectedId
   }, [canvasSelectedId])
+
+  const sessionIdRef = useRef(sessionId)
+  useEffect(() => {
+    sessionIdRef.current = sessionId
+  }, [sessionId])
+
+  const chatMessagesRef = useRef(chatMessages)
+  useEffect(() => {
+    chatMessagesRef.current = chatMessages
+  }, [chatMessages])
+
+  const isActiveCourseDetailSessionRef = useRef(isActiveCourseDetailSession)
+  useEffect(() => {
+    isActiveCourseDetailSessionRef.current = isActiveCourseDetailSession
+  }, [isActiveCourseDetailSession])
+
+  const resolvedUserIdRef = useRef(resolvedUserId)
+  useEffect(() => {
+    resolvedUserIdRef.current = resolvedUserId
+  }, [resolvedUserId])
 
   useEffect(() => {
     courseCanvasSaveStateRef.current = courseCanvasSaveState
@@ -782,17 +851,16 @@ export function AiAssistantDrawer({
           }
         )
 
-        // 如果有画布内容，自动展开画布
-        if (localCanvasData.elements?.length > 0) {
-          setIsCanvasExpanded(true)
-          hasTriggeredExpandRef.current = true
+        // 如果有画布内容，自动进入画布模式并收起侧边栏与聊天区域
+        if (localCanvasData.elements?.length > 0 || localCanvasData.edges?.length > 0) {
+          enterCanvasMode()
         }
         console.log("[AI助手] 已从本地存储恢复画布, sessionId:", sessionId)
       }
       // 标记该 session 的画布已完成加载（无论有无数据）
       hasLoadedCanvasRef.current = sessionId
     }
-  }, [open, sessionId, isInitialized, initialCanvasData, loadCanvasFromLocal, loadCanvasData, updateCanvasBuildProgressWithEta])
+  }, [open, sessionId, isInitialized, initialCanvasData, loadCanvasFromLocal, loadCanvasData, updateCanvasBuildProgressWithEta, enterCanvasMode])
 
   // [MOD] 处理从外部传入的初始画布数据（如从课程详情页加载已有课程）
   useEffect(() => {
@@ -811,11 +879,24 @@ export function AiAssistantDrawer({
       // 1. 生成新的会话ID
       const newSessionId = generateSessionId()
 
-      // 2. 清空旧数据
+      // 2. 刷盘并保留旧会话，仅重置内存态（绝不覆盖历史 localStorage 会话）
       streamingControllerRef.current?.abort()
+      flushCanvasToLocal()
+      if (sessionIdRef.current) {
+        upsertSessionInStorage({
+          sessionId: sessionIdRef.current,
+          messages: chatMessagesRef.current,
+          hasCanvas: canvasElementsRef.current.length > 0,
+          courseName: extractCourseNameFromElements(canvasElementsRef.current),
+          isCourseDetailSession: isActiveCourseDetailSessionRef.current,
+          touchUpdatedAt: false,
+          userId: resolvedUserIdRef.current,
+        })
+      }
       clearCanvas()
-      clearCanvasPersistence()
+      resetInMemoryPersistence()
       resetCourseCanvasSaveMonitor()
+      setIsActiveCourseDetailSession(true)
 
       // 3. 重置聊天消息为课程专用欢迎消息
       // 从课程详情页进入时，使用定制的欢迎语
@@ -834,6 +915,7 @@ export function AiAssistantDrawer({
       setStreamingMessageId(null)
       setStreamingText("")
       setStreamingThinking("")
+      setStreamingQueryResults([])
 
       // 5. 重置其他状态
       setIsRegenerating(false)
@@ -875,15 +957,23 @@ export function AiAssistantDrawer({
         }
       )
 
-      // 7. 展开画布
-      setIsCanvasExpanded(true)
-      hasTriggeredExpandRef.current = true
+      // 7. 展开画布并自动收起侧边栏与聊天区域
+      enterCanvasMode()
 
       // 8. 标记画布已加载（防止本地存储覆盖）
       hasLoadedCanvasRef.current = newSessionId
 
-      // 9. 保存新会话到 localStorage
+      // 9. 保存新会话到 localStorage 并刷新历史会话列表
       saveSessionToStorage(newSessionId, newMessages)
+      const updatedSessions = upsertSessionInStorage({
+        sessionId: newSessionId,
+        messages: newMessages,
+        hasCanvas: true,
+        courseName: extractCourseNameFromElements(initialCanvasData.elements),
+        isCourseDetailSession: true,
+        userId: resolvedUserIdRef.current,
+      })
+      setSessions(updatedSessions)
 
       console.log("[AI助手] 初始画布数据加载完成，新会话ID:", newSessionId, "元素数:", initialCanvasData.elements.length)
     }
@@ -891,20 +981,70 @@ export function AiAssistantDrawer({
     open,
     initialCanvasData,
     clearCanvas,
-    clearCanvasPersistence,
+    flushCanvasToLocal,
+    resetInMemoryPersistence,
     loadCanvasData,
     resetCourseCanvasSaveMonitor,
     updateCanvasBuildProgressWithEta,
+    enterCanvasMode,
   ])
 
-  // [MOD] 当抽屉关闭时，重置初始数据处理标记
+  // [MOD] 当抽屉关闭时，重置初始数据处理标记及临时布局展开态
   useEffect(() => {
     if (!open) {
       initialCanvasDataProcessedRef.current = false
       setIsCanvasInteractionLocked(false)
+      setIsSidebarExpanded(false)
+      setIsDrawerFullscreen(false)
       resetCourseCanvasSaveMonitor()
     }
   }, [open, resetCourseCanvasSaveMonitor])
+
+  // 自动同步当前会话元数据到多会话索引
+  const activeCourseName = useMemo(
+    () => extractCourseNameFromElements(canvasElements),
+    [canvasElements],
+  )
+
+  useEffect(() => {
+    if (
+      !isInitialized ||
+      !open ||
+      !sessionId ||
+      hasLoadedCanvasRef.current !== sessionId ||
+      isCanvasHydrating ||
+      streamingMessageId
+    ) {
+      return
+    }
+    const nextSessions = upsertSessionInStorage({
+      sessionId,
+      messages: chatMessages,
+      hasCanvas: canvasElements.length > 0,
+      courseName: activeCourseName,
+      isCourseDetailSession: isActiveCourseDetailSession,
+      userId: resolvedUserId,
+    })
+    setSessions(nextSessions)
+  }, [
+    isInitialized,
+    open,
+    sessionId,
+    isCanvasHydrating,
+    streamingMessageId,
+    chatMessages,
+    canvasElements.length,
+    activeCourseName,
+    isActiveCourseDetailSession,
+    resolvedUserId,
+  ])
+
+  // 抽屉打开时刷新历史会话索引（兼容外部写入或跨标签更新）
+  useEffect(() => {
+    if (open && isInitialized) {
+      setSessions(listSessionsFromStorage(resolvedUserId))
+    }
+  }, [open, isInitialized, resolvedUserId])
 
   // 监听画布数据变化，更新持久化数据
   // 重要：必须在画布加载完成后才能保存，否则会用空数据覆盖已保存的数据
@@ -962,7 +1102,7 @@ export function AiAssistantDrawer({
     if (hour < 18) return "下午好"
     return "晚上好"
   }
-  const greetingForMessage = `${userName}老师：${getTimeGreeting()}。`
+  const greetingForMessage = `${resolvedUserName}老师：${getTimeGreeting()}。`
 
   const rotateSessionOnForbidden = useCallback((aiMessageId: string) => {
     const newSessionId = generateSessionId()
@@ -987,19 +1127,16 @@ export function AiAssistantDrawer({
           : message
       )
       saveSessionToStorage(newSessionId, updatedMessages)
+      setSessions(listSessionsFromStorage(resolvedUserId))
       return updatedMessages
     })
-  }, [])
+  }, [resolvedUserId])
 
-  // 创建新会话：重置消息列表并生成新session_id，保存到localStorage
-  const handleNewSession = useCallback(() => {
-    // 保存旧的 sessionId，用于通知后端清除
-    const oldSessionId = sessionId
-
-    streamingControllerRef.current?.abort()
+  const resetToFreshWelcomeSession = useCallback(() => {
     const newSessionId = generateSessionId()
     const newMessages = [createWelcomeMessage()]
 
+    hasLoadedCanvasRef.current = newSessionId
     setSessionId(newSessionId)
     setChatMessages(newMessages)
     setInputMessage("")
@@ -1007,38 +1144,257 @@ export function AiAssistantDrawer({
     setStreamingText("")
     setStreamingThinking("")
     setStreamingQueryResults([])
-    // 重置画布展开状态
     setIsCanvasExpanded(false)
+    setIsChatPaneCollapsed(false)
     hasTriggeredExpandRef.current = false
+    setIsActiveCourseDetailSession(false)
     setIsCanvasHydrating(false)
     setIsCanvasInteractionLocked(false)
     canvasBuildStartAtRef.current = null
     setCanvasBuildProgress(null)
-    // 清空画布元素
-    clearCanvas()
-    // 清除画布持久化数据
-    clearCanvasPersistence()
-    resetCourseCanvasSaveMonitor()
-    // 重置画布加载标志，允许新会话加载其画布数据
-    hasLoadedCanvasRef.current = null
-    // 重置SSE事件状态
-    // 重置重做状态
     setIsRegenerating(false)
     setRegenerateTag(null)
-
-    // 保存新会话到localStorage
-    saveSessionToStorage(newSessionId, newMessages)
-    // 清空附件文件
+    setFillProgress({})
+    setDeletedElementIds(new Set())
+    setElementLoadingStates(new Map())
     clearAttachedFiles()
+    saveSessionToStorage(newSessionId, newMessages)
+    setSessions(listSessionsFromStorage(resolvedUserId))
+  }, [clearAttachedFiles, resolvedUserId])
 
-    // 异步通知后端清除旧会话（不等待响应）
-    if (oldSessionId) {
-      fetch(`${AI_API_CONFIG.SESSION_BASE_PATH}/${oldSessionId}`, {
-        method: 'DELETE',
+  // 创建新会话：无损保留历史会话与画布本地缓存
+  const handleNewSession = useCallback(() => {
+    const isAlreadyEmptyChat =
+      !chatMessages.some((m) => m.role === "user") &&
+      chatMessages.length <= 1 &&
+      canvasElementsRef.current.length === 0 &&
+      !streamingMessageId &&
+      !isCanvasExpanded
+
+    if (isAlreadyEmptyChat) {
+      textareaRef.current?.focus()
+      return
+    }
+
+    streamingControllerRef.current?.abort()
+    flushCanvasToLocal()
+    if (sessionId) {
+      upsertSessionInStorage({
+        sessionId,
+        messages: chatMessages,
+        hasCanvas: canvasElementsRef.current.length > 0,
+        courseName: extractCourseNameFromElements(canvasElementsRef.current),
+        isCourseDetailSession: isActiveCourseDetailSession,
+        userId: resolvedUserId,
+      })
+    }
+    clearCanvas()
+    resetInMemoryPersistence()
+    resetCourseCanvasSaveMonitor()
+    resetToFreshWelcomeSession()
+    requestAnimationFrame(() => textareaRef.current?.focus())
+  }, [
+    chatMessages,
+    streamingMessageId,
+    isCanvasExpanded,
+    flushCanvasToLocal,
+    sessionId,
+    isActiveCourseDetailSession,
+    resolvedUserId,
+    clearCanvas,
+    resetInMemoryPersistence,
+    resetCourseCanvasSaveMonitor,
+    resetToFreshWelcomeSession,
+  ])
+
+  // 快捷入口：课程设计工作流（空画布时种子化 COURSE_INFO 节点并自动收起侧边栏与聊天）
+  const handleStartCourseDesign = useCallback(() => {
+    flushCanvasToLocal()
+    if (canvasElementsRef.current.length === 0) {
+      handleCanvasEvent({
+        type: "canvas",
+        action: CanvasAction.SET,
+        component: CanvasComponentType.COURSE_INFO,
+        data: {
+          id: `course_info_${Date.now()}`,
+          name: "",
+          metadata: {},
+        },
+      })
+    }
+    enterCanvasMode()
+  }, [flushCanvasToLocal, handleCanvasEvent, enterCanvasMode])
+
+  const loadSessionIntoWorkspace = useCallback((
+    targetId: string,
+    options?: { skipOutgoingSave?: boolean },
+  ) => {
+    if (!targetId || (!options?.skipOutgoingSave && targetId === sessionId)) {
+      return
+    }
+
+    streamingControllerRef.current?.abort()
+    if (!options?.skipOutgoingSave) {
+      flushCanvasToLocal()
+      if (sessionId) {
+        upsertSessionInStorage({
+          sessionId,
+          messages: chatMessages,
+          hasCanvas: canvasElementsRef.current.length > 0,
+          courseName: extractCourseNameFromElements(canvasElementsRef.current),
+          isCourseDetailSession: isActiveCourseDetailSession,
+          touchUpdatedAt: false,
+          userId: resolvedUserId,
+        })
+      }
+    }
+
+    const loaded = loadSessionByIdFromStorage(targetId, resolvedUserId)
+    const targetCanvas = loadFromLocalBySessionId(targetId)
+    if (!loaded) {
+      return
+    }
+
+    clearCanvas()
+    resetInMemoryPersistence()
+    resetCourseCanvasSaveMonitor()
+    clearAttachedFiles()
+    setRegenerateTag(null)
+    setDeletedElementIds(new Set())
+    setElementLoadingStates(new Map())
+    setStreamingMessageId(null)
+    setStreamingText("")
+    setStreamingThinking("")
+    setStreamingQueryResults([])
+    setInputMessage("")
+    setIsRegenerating(false)
+    setFillProgress({})
+
+    hasLoadedCanvasRef.current = targetId
+    setSessionId(targetId)
+    setChatMessages(loaded.messages)
+    setIsActiveCourseDetailSession(Boolean(loaded.meta?.isCourseDetailSession))
+    saveSessionToStorage(targetId, loaded.messages)
+    setSessions(listSessionsFromStorage(resolvedUserId))
+
+    if (
+      targetCanvas &&
+      ((targetCanvas.elements?.length ?? 0) > 0 || (targetCanvas.edges?.length ?? 0) > 0)
+    ) {
+      enterCanvasMode()
+      setIsCanvasHydrating(true)
+      setIsCanvasInteractionLocked(true)
+      canvasBuildStartAtRef.current = Date.now()
+      setCanvasBuildProgress(null)
+      loadCanvasData(
+        (targetCanvas.elements || []) as Parameters<typeof loadCanvasData>[0],
+        (targetCanvas.edges || []) as Parameters<typeof loadCanvasData>[1],
+        targetCanvas.specialComponents as Parameters<typeof loadCanvasData>[2],
+        targetCanvas.selectedIds,
+        {
+          onBaseReady: () => {
+            setIsCanvasInteractionLocked(false)
+          },
+          onComplete: () => {
+            setIsCanvasHydrating(false)
+            setIsCanvasInteractionLocked(false)
+            canvasBuildStartAtRef.current = null
+            setCanvasBuildProgress(null)
+          },
+          onProgress: updateCanvasBuildProgressWithEta,
+        }
+      )
+    } else {
+      setIsCanvasExpanded(false)
+      setIsChatPaneCollapsed(false)
+      hasTriggeredExpandRef.current = false
+      setIsCanvasHydrating(false)
+      setIsCanvasInteractionLocked(false)
+      canvasBuildStartAtRef.current = null
+      setCanvasBuildProgress(null)
+    }
+  }, [
+    sessionId,
+    chatMessages,
+    isActiveCourseDetailSession,
+    resolvedUserId,
+    flushCanvasToLocal,
+    loadFromLocalBySessionId,
+    clearCanvas,
+    resetInMemoryPersistence,
+    resetCourseCanvasSaveMonitor,
+    clearAttachedFiles,
+    enterCanvasMode,
+    loadCanvasData,
+    updateCanvasBuildProgressWithEta,
+  ])
+
+  const handleSelectSession = useCallback((targetId: string) => {
+    loadSessionIntoWorkspace(targetId)
+  }, [loadSessionIntoWorkspace])
+
+  const handleDeleteSession = useCallback((targetId: string) => {
+    const remaining = deleteSessionFromStorage(targetId, resolvedUserId)
+    deleteSessionPersistence(targetId)
+    setSessions(remaining)
+
+    fetch(`${AI_API_CONFIG.SESSION_BASE_PATH}/${targetId}`, {
+      method: "DELETE",
+      headers: buildAIAuthHeaders(),
+    }).catch(() => {})
+
+    if (targetId === sessionId) {
+      streamingControllerRef.current?.abort()
+      clearCanvas()
+      resetInMemoryPersistence()
+      resetCourseCanvasSaveMonitor()
+      if (remaining.length > 0) {
+        loadSessionIntoWorkspace(remaining[0].id, { skipOutgoingSave: true })
+      } else {
+        resetToFreshWelcomeSession()
+      }
+    }
+  }, [
+    resolvedUserId,
+    deleteSessionPersistence,
+    sessionId,
+    clearCanvas,
+    resetInMemoryPersistence,
+    resetCourseCanvasSaveMonitor,
+    loadSessionIntoWorkspace,
+    resetToFreshWelcomeSession,
+  ])
+
+  const handleClearAllSessions = useCallback(() => {
+    const idsToDelete = new Set(sessions.map((item) => item.id))
+    if (sessionId) {
+      idsToDelete.add(sessionId)
+    }
+
+    streamingControllerRef.current?.abort()
+    clearAllSessionsFromStorage(resolvedUserId)
+    idsToDelete.forEach((id) => {
+      deleteSessionPersistence(id)
+      fetch(`${AI_API_CONFIG.SESSION_BASE_PATH}/${id}`, {
+        method: "DELETE",
         headers: buildAIAuthHeaders(),
       }).catch(() => {})
-    }
-  }, [sessionId, clearCanvas, clearCanvasPersistence, clearAttachedFiles, resetCourseCanvasSaveMonitor])
+    })
+
+    clearCanvas()
+    resetInMemoryPersistence()
+    resetCourseCanvasSaveMonitor()
+    resetToFreshWelcomeSession()
+  }, [
+    sessions,
+    sessionId,
+    resolvedUserId,
+    deleteSessionPersistence,
+    clearCanvas,
+    resetInMemoryPersistence,
+    resetCourseCanvasSaveMonitor,
+    resetToFreshWelcomeSession,
+  ])
 
   // 上传文件到OSS
   const uploadFileToOss = useCallback(async (file: File): Promise<{ url: string; ossKey: string } | null> => {
@@ -1305,10 +1661,9 @@ export function AiAssistantDrawer({
     handleCanvasEvent(event)
     ctx.onApplied()
 
-    // canvas 事件触发画布展开
+    // canvas 事件触发画布展开并自动收起侧边栏与聊天区域
     if (ctx.expandOnEvent && !hasTriggeredExpandRef.current) {
-      hasTriggeredExpandRef.current = true
-      setIsCanvasExpanded(true)
+      enterCanvasMode()
     }
 
     // [MOD] 检测创建画布元素时，同步插入聊天关联卡片（支持所有在 ELEMENT_TYPE_TITLES 中定义的类型）
@@ -1353,7 +1708,7 @@ export function AiAssistantDrawer({
         }))
       }
     }
-  }, [handleCanvasEvent, removeCanvasDownstream, updateCanvasPanelChildren])
+  }, [handleCanvasEvent, removeCanvasDownstream, updateCanvasPanelChildren, enterCanvasMode])
 
   const executeSSERequest = useCallback(async (config: SSERequestConfig) => {
     // 检查是否可以开始请求
@@ -1790,8 +2145,11 @@ export function AiAssistantDrawer({
     // 选中重做目标组件
     selectCanvasElement(nodeId)
 
-    // 聚焦输入框
-    textareaRef.current?.focus()
+    // 展开聊天区域并聚焦输入框
+    setIsChatPaneCollapsed(false)
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus()
+    })
   }, [selectCanvasElement])
 
   // 处理课程矩阵自动填充请求
@@ -2331,11 +2689,10 @@ export function AiAssistantDrawer({
           updateStreamingIndicator("status", formatStatusIndicator(status))
         },
         onUIEvent: (event) => {
-          // show_panel 动作触发画布展开
+          // show_panel 动作触发画布展开并自动收起侧边栏与聊天区域
           if (event.action === 'show_panel') {
             if (!hasTriggeredExpandRef.current) {
-              hasTriggeredExpandRef.current = true
-              setIsCanvasExpanded(true)
+              enterCanvasMode()
             }
           }
           console.log('[UI事件]', event.action, event)
@@ -2357,6 +2714,7 @@ export function AiAssistantDrawer({
           // chat 模式时收起画布
           if (modeEvent.mode === 'chat') {
             setIsCanvasExpanded(false)
+            setIsChatPaneCollapsed(false)
             hasTriggeredExpandRef.current = false
           }
         },
@@ -2394,11 +2752,10 @@ export function AiAssistantDrawer({
           setStreamingText(content)
         },
         onLegacyFormat: (legacy) => {
-          // 旧格式响应中的 canvas_update 触发画布展开
+          // 旧格式响应中的 canvas_update 触发画布展开并自动收起侧边栏与聊天区域
           if (legacy.canvas_update) {
             if (!hasTriggeredExpandRef.current) {
-              hasTriggeredExpandRef.current = true
-              setIsCanvasExpanded(true)
+              enterCanvasMode()
             }
           }
         },
@@ -2487,7 +2844,7 @@ export function AiAssistantDrawer({
         relayoutElements()
       }
     }
-  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden])
+  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden, enterCanvasMode])
 
   // 连接菜单处理器
   const handleConnectionMenuSelect = useMemo(
@@ -2526,14 +2883,16 @@ export function AiAssistantDrawer({
     void handleFillCoursePoints(panelId)
   }, [handleFillCoursePoints])
 
+  const isFullWidth = isDrawerFullscreen || isCanvasExpanded
+
   return (
     <Sheet open={open} onOpenChange={handleDrawerOpenChange}>
       <SheetContent
         side="right"
         showClose={false}
-        className={`ai-drawer-content p-0 bg-background border-border/40 transition-[width] duration-500 ease-out ${
-          isCanvasExpanded
-            ? "!w-screen !max-w-none"
+        className={`ai-drawer-content p-0 bg-background border-border/40 transition-[width] duration-300 ease-out ${
+          isFullWidth
+            ? "!w-full !max-w-none border-l-0"
             : "!w-full !max-w-full border-l-0 sm:border-l sm:!w-[692px] lg:!w-[749px] xl:!w-[807px] 2xl:!w-[864px]"
         }`}
       >
@@ -2551,186 +2910,267 @@ export function AiAssistantDrawer({
               </div>
             </div>
           )}
-          {/* 左侧聊天区域 */}
-          <div className={`flex flex-col min-h-0 transition-[width] duration-500 ease-out ${
-            isCanvasExpanded ? "w-[25%] min-w-[300px] max-w-[420px] shrink-0 overflow-hidden" : "w-full"
-          }`}>
-          <SheetHeader className={`relative ${isCanvasExpanded ? "px-4 pt-4 pb-3" : "px-5 pt-4 pb-3 sm:px-6"}`}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <SheetTitle className="text-left text-base sm:text-lg font-semibold flex items-center gap-2 min-w-0 truncate">
-                <Image
-                  src={AI_ASSISTANT_LOGO_SRC}
-                  alt="课程通 AI 助理"
-                  width={28}
-                  height={28}
-                  className="object-contain shrink-0"
-                  unoptimized
-                />
-                <span className="truncate">课程通 AI 助理</span>
-              </SheetTitle>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {showGeminiEntry && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
-                    onClick={() => {
-                      if (!showGeminiEntry) {
-                        return
-                      }
-                      if (courseCanvasSaveStateRef.current === "changed_unsaved") {
-                        handleDrawerOpenChange(false)
-                        return
-                      }
-                      handleDrawerOpenChange(false)
-                      setIsGeminiDemoOpen(true)
-                    }}
-                    aria-label="切换到 Gemini 助手"
-                    title="切换到 Gemini 助手"
-                  >
-                    <Image
-                      src="/assets/ai/gemini-sparkle.svg"
-                      alt="Gemini 助手"
-                      width={18}
-                      height={18}
-                      className="object-contain"
-                    />
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
-                  onClick={handleNewSession}
-                  aria-label="开始新会话"
-                  title="开始新会话"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-                <SheetClose asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
-                    aria-label="关闭 AI 助理"
-                    title="关闭"
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </SheetClose>
-              </div>
-            </div>
-            {(selectedNodeName || activeTabLabel) && (
-              <Breadcrumb className="mt-3">
-                <BreadcrumbList className="text-xs text-muted-foreground text-left">
-                  {selectedNodeName && (
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>{selectedNodeName}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  )}
-                  {selectedNodeName && activeTabLabel && <BreadcrumbSeparator />}
-                  {activeTabLabel && (
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>{activeTabLabel}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  )}
-                </BreadcrumbList>
-              </Breadcrumb>
-            )}
-            {/* 炫彩分割线 - AI回复时显示动画 */}
-            <div
-              className={`ai-header-divider ${streamingMessageId ? 'ai-header-divider-active' : ''}`}
-            />
-            {/* SessionId调试信息 */}
-            {(showGeminiEntry || process.env.NEXT_PUBLIC_AI_DEBUG === 'true') && sessionId && (
-              <div className="flex items-center justify-end mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(sessionId)
-                    setSessionIdCopied(true)
-                    setTimeout(() => setSessionIdCopied(false), 2000)
-                  }}
-                  className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
-                  title="点击复制SessionId"
-                >
-                  <span className="font-mono truncate max-w-[180px]">{sessionId}</span>
-                  {sessionIdCopied ? (
-                    <Check className="h-3 w-3 text-green-500" />
-                  ) : (
-                    <Copy className="h-3 w-3" />
-                  )}
-                </button>
-              </div>
-            )}
-          </SheetHeader>
 
-          {/* 聊天消息区域 */}
-          <ScrollArea ref={scrollViewportRef} className="flex-1 min-h-0 w-full min-w-0">
-            <div className={`space-y-6 ${isCanvasExpanded ? "px-4 py-4" : "px-6 py-4"}`}>
-              {chatMessages.map((message, index) => {
-                const isLastAssistantMessage =
-                  message.role === "assistant" &&
-                  index === chatMessages.length - 1
-                const isCurrentStreaming = message.id === streamingMessageId
-
-                return (
-                  <ChatMessageItem
-                    key={message.id}
-                    message={message}
-                    isStreaming={isCurrentStreaming}
-                    streamingText={isCurrentStreaming ? streamingText : undefined}
-                    streamingThinking={isCurrentStreaming ? streamingThinking : undefined}
-                    streamingQueryResults={isCurrentStreaming ? streamingQueryResults : undefined}
-                    isThinkingExpanded={isThinkingExpanded}
-                    onThinkingToggle={() => setIsThinkingExpanded(!isThinkingExpanded)}
-                    greetingForMessage={greetingForMessage}
-                    userName={userName}
-                    isCanvasExpanded={isCanvasExpanded}
-                    isLastAssistantMessage={isLastAssistantMessage}
-                    preContentIndicatorVisible={isCurrentStreaming ? isPreContentIndicatorVisible : false}
-                    streamingIndicatorText={isCurrentStreaming ? streamingIndicatorText : undefined}
-                    onSelectCanvasElement={selectCanvasElement}
-                    elementLoadingStates={elementLoadingStates}
-                    deletedElementIds={deletedElementIds}
-                  />
-                )
-              })}
-            </div>
-          </ScrollArea>
-
-          <ChatInputArea
-            ref={textareaRef}
-            inputMessage={inputMessage}
-            onInputChange={setInputMessage}
-            isInputExpanded={isInputExpanded}
-            onExpandedChange={setIsInputExpanded}
+          {/* 左侧可折叠会话侧边栏 */}
+          <AiAssistantSidebar
+            isExpanded={isSidebarExpanded}
+            onExpandedChange={setIsSidebarExpanded}
+            activeSessionId={sessionId}
+            sessions={sessions}
             isGenerating={!!(streamingMessageId || isRegenerating)}
-            isUploadingFile={isUploadingFile}
-            attachedFiles={attachedFiles}
-            onRemoveFile={handleRemoveFile}
-            onSend={handleSendMessage}
-            onStop={handleStopGeneration}
-            isCanvasExpanded={isCanvasExpanded}
-            regenerateTag={regenerateTag}
-            onRemoveRegenerateTag={() => setRegenerateTag(null)}
-            placeholder={regenerateTag ? "请告诉我您需要哪些补充信息？" : undefined}
+            onNewSession={handleNewSession}
+            onStartCourseDesign={handleStartCourseDesign}
+            onSelectSession={handleSelectSession}
+            onDeleteSession={handleDeleteSession}
+            onClearAllSessions={handleClearAllSessions}
+            userName={resolvedUserName}
+            userAvatar={resolvedUserAvatar}
+            layoutMode={layoutMode}
+            onLayoutModeChange={handleLayoutModeChange}
           />
-          </div>
 
-          {/* 展开时显示分割线和Canvas画布 */}
-          {isCanvasExpanded && (
-            <>
-              {/* 垂直分割线 - [MOD] 仅在流式输出时启用动画 */}
-              <div className={`ai-canvas-divider w-0.5 h-full shrink-0 ${streamingMessageId ? 'ai-canvas-divider-active' : ''}`} />
-              {/* 右侧Canvas画布区域 - 使用绝对定位确保有明确的宽高 */}
-              <div className="flex-1 min-w-[1px] bg-background/50 relative">
-                <div className="absolute inset-0">
-                  <AiCanvasPanel
-                    className="w-full h-full"
-                    nodes={flowNodes}
-                    edges={toFlowEdges()}
-                    lockGraduationSupportOrganization={isCourseDetailCanvas}
+          {/* 右侧主工作区 */}
+          <div className="flex-1 min-w-0 flex flex-col min-h-0 relative">
+            <SheetHeader className="relative px-4 pt-4 pb-3 sm:px-6 shrink-0">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <SheetTitle className="text-left text-base sm:text-lg font-semibold flex items-center gap-2 min-w-0 truncate">
+                  <Image
+                    src={AI_ASSISTANT_LOGO_SRC}
+                    alt="课程通 AI 助理"
+                    width={28}
+                    height={28}
+                    className="object-contain shrink-0"
+                    unoptimized
+                  />
+                  <span className="truncate">课程通 AI 助理</span>
+                </SheetTitle>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {showGeminiEntry && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
+                      onClick={() => {
+                        if (!showGeminiEntry) {
+                          return
+                        }
+                        if (courseCanvasSaveStateRef.current === "changed_unsaved") {
+                          handleDrawerOpenChange(false)
+                          return
+                        }
+                        handleDrawerOpenChange(false)
+                        setIsGeminiDemoOpen(true)
+                      }}
+                      aria-label="切换到 Gemini 助手"
+                      title="切换到 Gemini 助手"
+                    >
+                      <Image
+                        src="/assets/ai/gemini-sparkle.svg"
+                        alt="Gemini 助手"
+                        width={18}
+                        height={18}
+                        className="object-contain"
+                      />
+                    </Button>
+                  )}
+                  {isCanvasExpanded && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={`h-8 w-8 rounded-full active:scale-95 ${
+                        !isChatPaneCollapsed
+                          ? "bg-primary/10 hover:bg-primary/20 text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => setIsChatPaneCollapsed((prev) => !prev)}
+                      aria-label={isChatPaneCollapsed ? "展开聊天区域" : "收起聊天区域"}
+                      aria-expanded={!isChatPaneCollapsed}
+                      title={isChatPaneCollapsed ? "展开聊天区域" : "收起聊天区域"}
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                    </Button>
+                  )}
+                  {!isCanvasExpanded && canvasElements.length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
+                      onClick={enterCanvasMode}
+                      aria-label="进入画布模式"
+                      title="进入画布模式"
+                    >
+                      <Workflow className="h-4 w-4" />
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hidden sm:inline-flex h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
+                    onClick={() => {
+                      if (isCanvasExpanded) {
+                        setIsCanvasExpanded(false)
+                        setIsDrawerFullscreen(false)
+                        setIsChatPaneCollapsed(false)
+                        hasTriggeredExpandRef.current = false
+                      } else {
+                        setIsDrawerFullscreen((prev) => !prev)
+                      }
+                    }}
+                    aria-label={isFullWidth ? "退出全屏" : "全屏展开"}
+                    title={isFullWidth ? "退出全屏" : "全屏展开"}
+                    aria-pressed={isFullWidth}
+                  >
+                    {isFullWidth ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                  <SheetClose asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
+                      aria-label="关闭 AI 助理"
+                      title="关闭"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </SheetClose>
+                </div>
+              </div>
+              {(selectedNodeName || activeTabLabel) && (
+                <Breadcrumb className="mt-3">
+                  <BreadcrumbList className="text-xs text-muted-foreground text-left">
+                    {selectedNodeName && (
+                      <BreadcrumbItem>
+                        <BreadcrumbPage>{selectedNodeName}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    )}
+                    {selectedNodeName && activeTabLabel && <BreadcrumbSeparator />}
+                    {activeTabLabel && (
+                      <BreadcrumbItem>
+                        <BreadcrumbPage>{activeTabLabel}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    )}
+                  </BreadcrumbList>
+                </Breadcrumb>
+              )}
+              {/* 炫彩分割线 - AI回复时显示动画 */}
+              <div
+                className={`ai-header-divider ${streamingMessageId ? 'ai-header-divider-active' : ''}`}
+              />
+              {/* SessionId调试信息 */}
+              {(showGeminiEntry || process.env.NEXT_PUBLIC_AI_DEBUG === 'true') && sessionId && (
+                <div className="flex items-center justify-end mt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(sessionId)
+                      setSessionIdCopied(true)
+                      setTimeout(() => setSessionIdCopied(false), 2000)
+                    }}
+                    className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+                    title="点击复制SessionId"
+                  >
+                    <span className="font-mono truncate max-w-[180px]">{sessionId}</span>
+                    {sessionIdCopied ? (
+                      <Check className="h-3 w-3 text-green-500" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                  </button>
+                </div>
+              )}
+            </SheetHeader>
+
+            {/* 工作区内容行：聊天列 + 可选画布列 */}
+            <div className="flex-1 min-h-0 flex relative">
+              {/* 聊天区域（保持挂载，避免切换或收起时丢失状态） */}
+              <div
+                className={
+                  isCanvasExpanded && isChatPaneCollapsed
+                    ? "hidden"
+                    : isCanvasExpanded
+                      ? "w-[340px] lg:w-[380px] shrink-0 flex flex-col min-h-0"
+                      : "w-full flex flex-col min-h-0"
+                }
+              >
+                <ScrollArea ref={scrollViewportRef} className="flex-1 min-h-0 w-full min-w-0">
+                  <div
+                    className={`space-y-6 ${
+                      isCanvasExpanded
+                        ? "px-4 py-4"
+                        : isDrawerFullscreen
+                          ? "px-6 py-4 max-w-4xl mx-auto w-full"
+                          : "px-6 py-4"
+                    }`}
+                  >
+                    {chatMessages.map((message, index) => {
+                      const isLastAssistantMessage =
+                        message.role === "assistant" &&
+                        index === chatMessages.length - 1
+                      const isCurrentStreaming = message.id === streamingMessageId
+
+                      return (
+                        <ChatMessageItem
+                          key={message.id}
+                          message={message}
+                          isStreaming={isCurrentStreaming}
+                          streamingText={isCurrentStreaming ? streamingText : undefined}
+                          streamingThinking={isCurrentStreaming ? streamingThinking : undefined}
+                          streamingQueryResults={isCurrentStreaming ? streamingQueryResults : undefined}
+                          isThinkingExpanded={isThinkingExpanded}
+                          onThinkingToggle={() => setIsThinkingExpanded(!isThinkingExpanded)}
+                          greetingForMessage={greetingForMessage}
+                          userName={resolvedUserName}
+                          isCanvasExpanded={isCanvasExpanded}
+                          isLastAssistantMessage={isLastAssistantMessage}
+                          preContentIndicatorVisible={isCurrentStreaming ? isPreContentIndicatorVisible : false}
+                          streamingIndicatorText={isCurrentStreaming ? streamingIndicatorText : undefined}
+                          onSelectCanvasElement={selectCanvasElement}
+                          elementLoadingStates={elementLoadingStates}
+                          deletedElementIds={deletedElementIds}
+                        />
+                      )
+                    })}
+                  </div>
+                </ScrollArea>
+
+                <div className={!isCanvasExpanded && isDrawerFullscreen ? "max-w-4xl mx-auto w-full" : "w-full"}>
+                  <ChatInputArea
+                    ref={textareaRef}
+                    inputMessage={inputMessage}
+                    onInputChange={setInputMessage}
+                    isInputExpanded={isInputExpanded}
+                    onExpandedChange={setIsInputExpanded}
+                    isGenerating={!!(streamingMessageId || isRegenerating)}
+                    isUploadingFile={isUploadingFile}
+                    attachedFiles={attachedFiles}
+                    onRemoveFile={handleRemoveFile}
+                    onSend={handleSendMessage}
+                    onStop={handleStopGeneration}
+                    isCanvasExpanded={isCanvasExpanded}
+                    regenerateTag={regenerateTag}
+                    onRemoveRegenerateTag={() => setRegenerateTag(null)}
+                    placeholder={regenerateTag ? "请告诉我您需要哪些补充信息？" : undefined}
+                  />
+                </div>
+              </div>
+
+              {/* 展开时显示分割线和Canvas画布 */}
+              {isCanvasExpanded && (
+                <>
+                  {/* 垂直分割线 - [MOD] 仅在流式输出时启用动画 */}
+                  <div className={`ai-canvas-divider w-0.5 h-full shrink-0 ${streamingMessageId ? 'ai-canvas-divider-active' : ''}`} />
+                  {/* 右侧Canvas画布区域 - 使用绝对定位确保有明确的宽高 */}
+                  <div className="flex-1 min-w-[1px] bg-background/50 relative">
+                    <div className="absolute inset-0">
+                      <AiCanvasPanel
+                        className="w-full h-full"
+                        nodes={flowNodes}
+                        edges={toFlowEdges()}
+                        lockGraduationSupportOrganization={isActiveCourseDetailSession}
                     disableAutoFocus={isCanvasHydrating}
                     disableAutoSelectNewNodes={isCanvasHydrating}
                     isBuilding={isCanvasInteractionLocked}
@@ -2879,12 +3319,14 @@ export function AiAssistantDrawer({
                     }}
                     isUploading={isCanvasUploading}
                     layoutMode={layoutMode}
-                    onLayoutModeChange={setLayoutMode}
+                    onLayoutModeChange={handleLayoutModeChange}
                   />
                 </div>
               </div>
             </>
           )}
+            </div>
+          </div>
         </div>
 
       </SheetContent>
@@ -2917,7 +3359,7 @@ export function AiAssistantDrawer({
       <GeminiDemoDrawer
         open={isGeminiDemoOpen}
         onOpenChange={setIsGeminiDemoOpen}
-        userName={userName}
+        userName={resolvedUserName}
       />
     </Sheet>
   )
