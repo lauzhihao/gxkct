@@ -362,7 +362,7 @@ export function upsertSessionInStorage(params: {
       existing.messageCount !== validMessages.length ||
       existing.title !== nextTitle ||
       existing.hasCanvas !== effectiveHasCanvas ||
-      existing.isCourseDetailSession !== nextIsCourseDetailSession ||
+      Boolean(existing.isCourseDetailSession) !== Boolean(nextIsCourseDetailSession) ||
       (prevMessagesRaw !== null && prevMessagesRaw !== nextMessagesRaw)
 
     const shouldBump = touchUpdatedAt !== false && contentChanged
@@ -529,7 +529,11 @@ export function loadSessionFromStorage(): { sessionId: string; messages: ChatMes
 /**
  * 保存会话数据到 localStorage
  */
-export function saveSessionToStorage(sessionId: string, messages: ChatMessage[]): void {
+export function saveSessionToStorage(
+  sessionId: string,
+  messages: ChatMessage[],
+  options?: { touchUpdatedAt?: boolean },
+): void {
   if (typeof window === "undefined") return
 
   try {
@@ -543,6 +547,9 @@ export function saveSessionToStorage(sessionId: string, messages: ChatMessage[])
     upsertSessionInStorage({
       sessionId,
       messages: messagesToSave,
+      ...(options?.touchUpdatedAt !== undefined
+        ? { touchUpdatedAt: options.touchUpdatedAt }
+        : {}),
     })
   } catch (error) {
     console.error("保存会话历史失败", error)
