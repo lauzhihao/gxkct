@@ -87,6 +87,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
     const lastExpandedRef = useRef<boolean>(isInputExpanded)
     const inputMessageRef = useRef<string>(inputMessage)
     const onExpandedChangeRef = useRef(onExpandedChange)
+    const lastWidthRef = useRef<number | null>(null)
 
     const setTextareaRefs = useCallback(
       (node: HTMLTextAreaElement | null) => {
@@ -152,11 +153,36 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
       const wrapper = wrapperRef.current
       if (!wrapper || typeof ResizeObserver === "undefined") return
 
-      const observer = new ResizeObserver(() => {
-        syncTextareaHeight()
+      lastWidthRef.current = wrapper.getBoundingClientRect().width
+      let rafId: number | null = null
+
+      const observer = new ResizeObserver((entries) => {
+        const entry = entries[0]
+        const nextWidth = entry
+          ? entry.contentRect.width
+          : wrapper.getBoundingClientRect().width
+        if (
+          lastWidthRef.current !== null &&
+          Math.abs(nextWidth - lastWidthRef.current) <= 0.5
+        ) {
+          return
+        }
+        lastWidthRef.current = nextWidth
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId)
+        }
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null
+          syncTextareaHeight()
+        })
       })
       observer.observe(wrapper)
-      return () => observer.disconnect()
+      return () => {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId)
+        }
+        observer.disconnect()
+      }
     }, [syncTextareaHeight])
 
     const handleSend = () => {
