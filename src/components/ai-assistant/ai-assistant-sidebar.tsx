@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Image from "next/image"
 import {
   Check,
+  KeyRound,
   Loader2,
   MessageSquare,
   PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Settings,
   Trash2,
@@ -42,8 +43,10 @@ import {
 } from "@/shared/utils/color-theme"
 import type { CanvasLayoutMode } from "../flow/utils/canvas-layout"
 import type { ChatSessionMeta } from "./session-utils"
+import { McpConfigDialog } from "./mcp-config-dialog"
 
 export interface AiAssistantSidebarProps {
+  logoSrc: string
   isExpanded: boolean
   onExpandedChange: (expanded: boolean) => void
   activeSessionId: string
@@ -70,6 +73,7 @@ const LAYOUT_OPTIONS: Array<{ value: CanvasLayoutMode; label: string }> = [
 ]
 
 export function AiAssistantSidebar({
+  logoSrc,
   isExpanded,
   onExpandedChange,
   activeSessionId,
@@ -88,6 +92,7 @@ export function AiAssistantSidebar({
   const [currentTheme, setCurrentTheme] = useState<ColorThemeKey>(DEFAULT_COLOR_THEME)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
+  const [mcpDialogOpen, setMcpDialogOpen] = useState(false)
   const [isMobileViewport, setIsMobileViewport] = useState(false)
 
   useEffect(() => {
@@ -124,7 +129,7 @@ export function AiAssistantSidebar({
   }, [])
 
   useEffect(() => {
-    if (!isExpanded || !isMobileViewport || clearDialogOpen || settingsOpen) return
+    if (!isExpanded || !isMobileViewport || clearDialogOpen || settingsOpen || mcpDialogOpen) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) {
         onExpandedChange(false)
@@ -132,7 +137,7 @@ export function AiAssistantSidebar({
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [isExpanded, isMobileViewport, clearDialogOpen, settingsOpen, onExpandedChange])
+  }, [isExpanded, isMobileViewport, clearDialogOpen, settingsOpen, mcpDialogOpen, onExpandedChange])
 
   const handleThemeSelect = (key: ColorThemeKey) => {
     setCurrentTheme(key)
@@ -147,7 +152,6 @@ export function AiAssistantSidebar({
   }
 
   const avatarFallback = userName.trim().charAt(0).toUpperCase() || "U"
-  const toggleLabel = isExpanded ? "收起侧边栏" : "展开侧边栏"
 
   return (
     <>
@@ -163,6 +167,66 @@ export function AiAssistantSidebar({
             : "w-12 sm:w-[52px]",
         )}
       >
+        {/* Top brand bar */}
+        <div
+          className={cn(
+            "h-[52px] shrink-0 border-b border-border/60 flex items-center",
+            isExpanded ? "justify-between gap-2 px-2.5" : "justify-center px-1.5",
+          )}
+        >
+          {isExpanded ? (
+            <>
+              <div className="flex items-center gap-2 min-w-0 flex-1 pl-0.5">
+                <Image
+                  src={logoSrc}
+                  alt=""
+                  aria-hidden="true"
+                  width={24}
+                  height={24}
+                  className="object-contain shrink-0"
+                  unoptimized
+                />
+                <span className="truncate text-sm font-semibold text-foreground">
+                  课程通 AI 助理
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onExpandedChange(false)}
+                aria-label="收起侧边栏"
+                aria-expanded={true}
+                title="收起侧边栏"
+                className="shrink-0 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <PanelLeftClose aria-hidden="true" className="size-4" />
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onExpandedChange(true)}
+              aria-label="展开侧边栏"
+              aria-expanded={false}
+              title="展开侧边栏"
+              className="h-9 w-9 rounded-lg hover:bg-accent"
+            >
+              <Image
+                src={logoSrc}
+                alt=""
+                aria-hidden="true"
+                width={24}
+                height={24}
+                className="object-contain"
+                unoptimized
+              />
+            </Button>
+          )}
+        </div>
+
         {/* Top controls */}
         <div
           className={cn(
@@ -170,25 +234,6 @@ export function AiAssistantSidebar({
             isExpanded ? "px-2 pt-2 pb-1.5" : "items-center px-1.5 pt-2 pb-1.5",
           )}
         >
-          <div className={cn("flex items-center", isExpanded ? "justify-end" : "justify-center")}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => onExpandedChange(!isExpanded)}
-              aria-label={toggleLabel}
-              aria-expanded={isExpanded}
-              title={toggleLabel}
-              className="h-9 w-9 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
-              {isExpanded ? (
-                <PanelLeftClose aria-hidden="true" className="h-4 w-4" />
-              ) : (
-                <PanelLeftOpen aria-hidden="true" className="h-4 w-4" />
-              )}
-            </Button>
-          </div>
-
           <Button
             type="button"
             variant="ghost"
@@ -391,6 +436,19 @@ export function AiAssistantSidebar({
               <DropdownMenuSeparator />
 
               <DropdownMenuItem
+                onSelect={() => {
+                  setSettingsOpen(false)
+                  setMcpDialogOpen(true)
+                }}
+                className="cursor-pointer"
+              >
+                <KeyRound aria-hidden="true" className="h-4 w-4" />
+                <span>MCP 配置</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
                 variant="destructive"
                 disabled={sessions.length === 0}
                 onSelect={() => setClearDialogOpen(true)}
@@ -420,6 +478,8 @@ export function AiAssistantSidebar({
           className="sm:hidden absolute inset-0 z-30 bg-black/20"
         />
       ) : null}
+
+      <McpConfigDialog open={mcpDialogOpen} onOpenChange={setMcpDialogOpen} />
 
       <AlertDialog open={clearDialogOpen} onOpenChange={setClearDialogOpen}>
         <AlertDialogContent>

@@ -236,7 +236,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
         {/* 输入框区域 */}
         <div ref={wrapperRef} className="relative">
           <div className="ai-assistant-border-wrapper">
-            <div className="ai-assistant-border-surface">
+            <div className="ai-assistant-border-surface flex items-end gap-1.5 pr-1.5">
               <label htmlFor={textareaId} className="sr-only">
                 输入消息
               </label>
@@ -265,7 +265,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
                   }
                 }}
                 placeholder={placeholder || "询问任何问题"}
-                className="ai-assistant-textarea block w-full resize-none box-border bg-background/80 px-3 py-2 pr-12 text-base sm:text-sm leading-6 min-h-[40px] max-h-[168px] overflow-y-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="ai-assistant-textarea block flex-1 min-w-0 resize-none box-border bg-transparent pl-3.5 pr-1 py-2 text-base sm:text-sm leading-6 min-h-[40px] max-h-[168px] overflow-y-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               />
 
               {/* 发送/停止按钮 */}
@@ -274,7 +274,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
                   type="button"
                   size="icon"
                   variant="destructive"
-                  className="absolute right-2 bottom-1.5 h-7 w-7 rounded-full z-10 active:scale-95 transition-transform duration-150"
+                  className="size-7 my-1.5 shrink-0 rounded-full p-0 z-10 active:scale-95 transition-transform duration-150"
                   onClick={handleStop}
                   aria-label="停止生成"
                   title="停止生成"
@@ -285,7 +285,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
                 <Button
                   type="button"
                   size="icon"
-                  className="absolute right-2 bottom-1.5 h-7 w-7 rounded-full z-10 active:scale-95 transition-transform duration-150"
+                  className="size-7 my-1.5 shrink-0 rounded-full p-0 z-10 active:scale-95 transition-transform duration-150"
                   disabled={(!inputMessage.trim() && !regenerateTag) || isUploadingFile}
                   onClick={handleSend}
                   aria-label={isUploadingFile ? "文件处理中" : "发送消息"}

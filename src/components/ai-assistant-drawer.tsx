@@ -69,6 +69,7 @@ import {
 } from "./ai-assistant/message-utils"
 import {
   createWelcomeMessage,
+  deriveSessionTitle,
   generateSessionId,
   loadSessionFromStorage,
   saveSessionToStorage,
@@ -1005,6 +1006,18 @@ export function AiAssistantDrawer({
     () => extractCourseNameFromElements(canvasElements),
     [canvasElements],
   )
+
+  const activeSessionTitle = useMemo(() => {
+    const hasUserMessage = chatMessages.some((m) => m.role === "user")
+    const hasCanvas = canvasElements.length > 0
+    if (activeCourseName || hasUserMessage || hasCanvas) {
+      return deriveSessionTitle(chatMessages, {
+        courseName: activeCourseName,
+        hasCanvas,
+      })
+    }
+    return sessions.find((item) => item.id === sessionId)?.title?.trim() || "新会话"
+  }, [activeCourseName, canvasElements.length, chatMessages, sessionId, sessions])
 
   useEffect(() => {
     if (
@@ -2894,7 +2907,8 @@ export function AiAssistantDrawer({
           if (
             isSidebarExpanded &&
             typeof window !== "undefined" &&
-            window.innerWidth < 640
+            window.innerWidth < 640 &&
+            !document.querySelector('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]')
           ) {
             event.preventDefault()
             setIsSidebarExpanded(false)
@@ -2923,6 +2937,7 @@ export function AiAssistantDrawer({
 
           {/* 左侧可折叠会话侧边栏 */}
           <AiAssistantSidebar
+            logoSrc={AI_ASSISTANT_LOGO_SRC}
             isExpanded={isSidebarExpanded}
             onExpandedChange={setIsSidebarExpanded}
             activeSessionId={sessionId}
@@ -2941,25 +2956,20 @@ export function AiAssistantDrawer({
 
           {/* 右侧主工作区 */}
           <div className="flex-1 min-w-0 flex flex-col min-h-0 relative">
-            <SheetHeader className="relative px-4 pt-4 pb-3 sm:px-6 shrink-0">
+            <SheetHeader className="relative min-h-[52px] px-4 py-2.5 sm:px-6 shrink-0 justify-center">
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <SheetTitle className="text-left text-base sm:text-lg font-semibold flex items-center gap-2 min-w-0 truncate">
-                  <Image
-                    src={AI_ASSISTANT_LOGO_SRC}
-                    alt="课程通 AI 助理"
-                    width={28}
-                    height={28}
-                    className="object-contain shrink-0"
-                    unoptimized
-                  />
-                  <span className="truncate">课程通 AI 助理</span>
+                <SheetTitle
+                  className="text-left text-sm sm:text-base font-semibold min-w-0 truncate"
+                  title={activeSessionTitle}
+                >
+                  {activeSessionTitle}
                 </SheetTitle>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {showGeminiEntry && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
+                      size="icon-sm"
+                      className="rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
                       onClick={() => {
                         if (!showGeminiEntry) {
                           return
@@ -2986,8 +2996,8 @@ export function AiAssistantDrawer({
                   {isCanvasExpanded && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className={`h-8 w-8 rounded-full active:scale-95 ${
+                      size="icon-sm"
+                      className={`rounded-full active:scale-95 ${
                         !isChatPaneCollapsed
                           ? "bg-primary/10 hover:bg-primary/20 text-primary"
                           : "text-muted-foreground hover:text-foreground"
@@ -3003,8 +3013,8 @@ export function AiAssistantDrawer({
                   {!isCanvasExpanded && canvasElements.length > 0 && (
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
+                      size="icon-sm"
+                      className="rounded-full bg-primary/10 hover:bg-primary/20 text-primary active:scale-95"
                       onClick={enterCanvasMode}
                       aria-label="进入画布模式"
                       title="进入画布模式"
@@ -3014,8 +3024,8 @@ export function AiAssistantDrawer({
                   )}
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="hidden sm:inline-flex h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
+                    size="icon-sm"
+                    className="hidden sm:inline-flex rounded-full text-muted-foreground hover:text-foreground active:scale-95"
                     onClick={() => {
                       if (isCanvasExpanded) {
                         setIsCanvasExpanded(false)
@@ -3039,8 +3049,8 @@ export function AiAssistantDrawer({
                   <SheetClose asChild>
                     <Button
                       variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground active:scale-95"
+                      size="icon-sm"
+                      className="rounded-full text-muted-foreground hover:text-foreground active:scale-95"
                       aria-label="关闭 AI 助理"
                       title="关闭"
                     >
