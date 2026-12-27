@@ -195,6 +195,7 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null)
   const coalescedUploadTimerRef = useRef<NodeJS.Timeout | null>(null)
   const isUploadingRef = useRef(false)
+  const uploadingSessionIdRef = useRef<string | null>(null)
   const uploadingPromiseRef = useRef<Promise<string | null> | null>(null)
   const lastAutoUploadAtRef = useRef(0)
   const prevSessionIdRef = useRef(sessionId)
@@ -377,7 +378,7 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
    */
   const uploadToOss = useCallback(async (): Promise<string | null> => {
     if (!sessionId) return null
-    if (isUploadingRef.current) {
+    if (isUploadingRef.current && uploadingSessionIdRef.current === sessionId) {
       if (uploadingPromiseRef.current) {
         return uploadingPromiseRef.current
       }
@@ -392,11 +393,12 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
       return state.ossKey
     }
 
+    const targetSessionId = sessionId
     isUploadingRef.current = true
+    uploadingSessionIdRef.current = targetSessionId
     setState(prev => ({ ...prev, isUploading: true }))
 
     const uploadPromise = (async (): Promise<string | null> => {
-      const targetSessionId = sessionId
       try {
         // 1. 序列化内容并计算大小
         const contentJson = JSON.stringify(content)
@@ -462,8 +464,11 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
         console.error("上传画布到 OSS 失败:", error)
         throw err
       } finally {
-        isUploadingRef.current = false
-        uploadingPromiseRef.current = null
+        if (uploadingSessionIdRef.current === targetSessionId) {
+          isUploadingRef.current = false
+          uploadingSessionIdRef.current = null
+          uploadingPromiseRef.current = null
+        }
         if (prevSessionIdRef.current === targetSessionId) {
           setState(prev => ({ ...prev, isUploading: false }))
         }
@@ -501,8 +506,10 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
     if (isDataChange && !options.skipAutoUpload && !suspendAutoUpload) {
       const now = Date.now()
       const elapsedSinceLastAutoUpload = now - lastAutoUploadAtRef.current
+      const isCurrentSessionUploading =
+        isUploadingRef.current && uploadingSessionIdRef.current === sessionId
 
-      if (!isUploadingRef.current && elapsedSinceLastAutoUpload >= AUTO_UPLOAD_MIN_INTERVAL_MS) {
+      if (!isCurrentSessionUploading && elapsedSinceLastAutoUpload >= AUTO_UPLOAD_MIN_INTERVAL_MS) {
         lastAutoUploadAtRef.current = now
         console.log("[画布] 检测到数据层变化，直接上传到 OSS")
         uploadToOss().catch(() => {
@@ -514,7 +521,7 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
           clearTimeout(coalescedUploadTimerRef.current)
         }
         coalescedUploadTimerRef.current = setTimeout(() => {
-          if (isUploadingRef.current) return
+          if (isUploadingRef.current && uploadingSessionIdRef.current === sessionId) return
           lastAutoUploadAtRef.current = Date.now()
           console.log("[画布] 自动上传合并触发")
           uploadToOss().catch(() => {
@@ -523,7 +530,7 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
         }, waitMs)
       }
     }
-  }, [saveToLocal, uploadToOss, suspendAutoUpload])
+  }, [sessionId, saveToLocal, uploadToOss, suspendAutoUpload])
 
   /**
    * 手动触发上传
