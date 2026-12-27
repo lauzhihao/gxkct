@@ -19,7 +19,6 @@
   --container-sm: 384px;
   --container-md: 448px;
   --container-lg: 512px;
-  --container-xl: 576px;
   --container-2xl: 672px;
   --container-3xl: 768px;
   --container-4xl: 896px;
@@ -42,10 +41,6 @@
   --text-4xl--line-height: calc(40 / 36);
   --radius: 6px;
   --radius-xs: 2px;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: 16px;
 }
 
