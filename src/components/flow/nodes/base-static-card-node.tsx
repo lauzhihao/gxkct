@@ -29,10 +29,10 @@ export const BaseStaticCardNode = memo(function BaseStaticCardNode({
   progressMessage,
   icon,
   title,
-  headerColorClass = "bg-gray-100",
-  borderColorClass = "border-gray-200",
-  bgColorClass = "bg-white",
-  textColorClass = "text-gray-700",
+  headerColorClass = "bg-[#f2ede4]",
+  borderColorClass = "border-[#ddd5c8]",
+  bgColorClass = "bg-[#fffdfa]",
+  textColorClass = "text-stone-700",
   width = 280,
   children,
 }: BaseStaticCardNodeProps) {
@@ -42,7 +42,7 @@ export const BaseStaticCardNode = memo(function BaseStaticCardNode({
         relative rounded-lg border shadow-sm
         canvas-node-base
         ${borderColorClass} ${bgColorClass}
-        ${selected ? "canvas-node-selected ring-2 ring-primary" : ""}
+        ${selected ? "canvas-node-selected ring-2 ring-[#b86339]/45" : ""}
         ${highlighted ? "canvas-node-highlighted" : ""}
       `}
       style={{ width }}

@@ -4,17 +4,7 @@ import {
   getBezierPath,
   type ConnectionLineComponentProps,
 } from "@xyflow/react"
-
-// 彩虹渐变颜色（与 SupportEdge 保持一致）
-const RAINBOW_COLORS = [
-  "#f79533",
-  "#f37055",
-  "#ef4e7b",
-  "#a166ab",
-  "#5073b8",
-  "#1098ad",
-  "#07b39b",
-]
+import { WARM_EDGE_COLORS } from "../utils/types"
 
 /**
  * 彩虹色虚线连接线组件
@@ -46,10 +36,10 @@ export function RainbowConnectionLine({
       {/* SVG 渐变定义 */}
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-          {RAINBOW_COLORS.map((color, index) => (
+          {WARM_EDGE_COLORS.map((color, index) => (
             <stop
               key={color}
-              offset={`${(index / (RAINBOW_COLORS.length - 1)) * 100}%`}
+              offset={`${(index / (WARM_EDGE_COLORS.length - 1)) * 100}%`}
               stopColor={color}
             />
           ))}

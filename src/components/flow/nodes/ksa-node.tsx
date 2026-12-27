@@ -4,30 +4,31 @@ import { memo } from "react"
 import { type NodeProps, type Node } from "@xyflow/react"
 import { Brain, Wrench, Heart } from "lucide-react"
 import { BaseStaticCardNode } from "./base-static-card-node"
+import { KSA_WARM_THEME } from "@/components/flow/utils/types"
 import type { KsaItemData } from "@/components/canvas-elements/types"
 
-// KSA 类别配置
+// KSA 类别配置（复用暖矿物子色板）
 const KSA_CONFIG = {
   K: {
     label: "知识",
     icon: Brain,
-    headerColorClass: "bg-amber-100",
-    borderColorClass: "border-amber-200",
-    textColorClass: "text-amber-700",
+    headerColorClass: KSA_WARM_THEME.K.headerBg,
+    borderColorClass: KSA_WARM_THEME.K.border,
+    textColorClass: KSA_WARM_THEME.K.text,
   },
   S: {
     label: "技能",
     icon: Wrench,
-    headerColorClass: "bg-cyan-100",
-    borderColorClass: "border-cyan-200",
-    textColorClass: "text-cyan-700",
+    headerColorClass: KSA_WARM_THEME.S.headerBg,
+    borderColorClass: KSA_WARM_THEME.S.border,
+    textColorClass: KSA_WARM_THEME.S.text,
   },
   A: {
     label: "态度",
     icon: Heart,
-    headerColorClass: "bg-rose-100",
-    borderColorClass: "border-rose-200",
-    textColorClass: "text-rose-700",
+    headerColorClass: KSA_WARM_THEME.A.headerBg,
+    borderColorClass: KSA_WARM_THEME.A.border,
+    textColorClass: KSA_WARM_THEME.A.text,
   },
 }
 
@@ -73,7 +74,7 @@ export const KsaNode = memo(function KsaNode({
       textColorClass={config.textColorClass}
       width={260}
     >
-      <p className="text-sm text-gray-700 line-clamp-2">{data.content}</p>
+      <p className="text-sm text-stone-700 line-clamp-2">{data.content}</p>
     </BaseStaticCardNode>
   )
 })

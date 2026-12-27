@@ -26,15 +26,15 @@ const FILE_TYPE_ICONS: Record<string, string> = {
  * 文件类型颜色映射
  */
 const FILE_TYPE_COLORS: Record<string, string> = {
-  pdf: "bg-red-100 text-red-600 border-red-200",
-  docx: "bg-blue-100 text-blue-600 border-blue-200",
-  doc: "bg-blue-100 text-blue-600 border-blue-200",
-  txt: "bg-gray-100 text-gray-600 border-gray-200",
-  md: "bg-purple-100 text-purple-600 border-purple-200",
-  xlsx: "bg-green-100 text-green-600 border-green-200",
-  xls: "bg-green-100 text-green-600 border-green-200",
-  csv: "bg-emerald-100 text-emerald-600 border-emerald-200",
-  json: "bg-amber-100 text-amber-600 border-amber-200",
+  pdf: "bg-[#f8e3e0] text-[#8a352d] border-[#e2b9b2]",
+  docx: "bg-[#e6e9ef] text-[#384659] border-[#c5ccd8]",
+  doc: "bg-[#e6e9ef] text-[#384659] border-[#c5ccd8]",
+  txt: "bg-[#f2eee7] text-stone-600 border-[#d8d0c4]",
+  md: "bg-[#f1e2ea] text-[#66354d] border-[#d6bcc9]",
+  xlsx: "bg-[#e7eedb] text-[#3f5422] border-[#c5d1b2]",
+  xls: "bg-[#e7eedb] text-[#3f5422] border-[#c5d1b2]",
+  csv: "bg-[#e3eeec] text-[#2b544e] border-[#bdd1cd]",
+  json: "bg-[#f5e7cb] text-[#61480d] border-[#dcc5a1]",
 }
 
 /**
@@ -105,7 +105,7 @@ export const SourceDocumentNode = memo(function SourceDocumentNode(
 
   const fileTypeColorClass = useMemo(() => {
     const type = data.fileType?.toLowerCase() || "unknown"
-    return FILE_TYPE_COLORS[type] || "bg-gray-100 text-gray-600 border-gray-200"
+    return FILE_TYPE_COLORS[type] || "bg-[#f2eee7] text-stone-600 border-[#d8d0c4]"
   }, [data.fileType])
 
   const displayFilename = useMemo(() => getDisplaySourceDocumentFilename(data.filename), [data.filename])
@@ -119,10 +119,10 @@ export const SourceDocumentNode = memo(function SourceDocumentNode(
       isRefreshing={data.isRefreshing}
       icon={<FileText className="h-4 w-4" />}
       title="您提供的参考文件"
-      headerColorClass="bg-orange-100"
-      borderColorClass="border-orange-200"
-      textColorClass="text-orange-700"
-      handleColorClass="!bg-orange-500"
+      headerColorClass="bg-[#fae6d0]"
+      borderColorClass="border-[#ead0b3]"
+      textColorClass="text-[#784112]"
+      handleColorClass="!bg-[#b5743c]"
       width={280}
       showLeftHandle={false}
       showRightHandle={false}
@@ -133,13 +133,13 @@ export const SourceDocumentNode = memo(function SourceDocumentNode(
     >
       <div className="space-y-2 text-xs">
         {/* 文件名 */}
-        <div className="text-sm font-medium text-gray-800 truncate">
+        <div className="text-sm font-medium text-stone-800 truncate">
           {displayFilename}
         </div>
 
         {/* 创建人 */}
         {data.createdBy && (
-          <div className="flex items-center gap-1.5 text-gray-500">
+          <div className="flex items-center gap-1.5 text-stone-500">
             <User className="w-3 h-3 flex-shrink-0" />
             <span>{data.createdBy}</span>
           </div>
@@ -147,7 +147,7 @@ export const SourceDocumentNode = memo(function SourceDocumentNode(
 
         {/* 底部信息：左侧时间，右侧类型 */}
         <div className="flex items-end justify-between gap-2">
-          <div className="min-w-0 text-gray-500">
+          <div className="min-w-0 text-stone-500">
             {data.createdAt && (
               <div className="flex items-center gap-1.5 truncate">
                 <Calendar className="w-3 h-3 flex-shrink-0" />

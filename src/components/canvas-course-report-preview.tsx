@@ -28,6 +28,7 @@ import { SafeRichTextContent } from "@/shared/components/ui/safe-rich-text-conte
 import { showError, showSuccess } from "@/shared/utils/toast-utils"
 import { getStoredAuthUser } from "@/lib/api/auth-config"
 import { exportReport } from "@/modules/courses/report/api"
+import { KSA_WARM_THEME } from "@/components/flow/utils/types"
 
 // 开课说明预览数据结构
 export interface CourseReportPreviewData {
@@ -390,8 +391,8 @@ function SectionTitle({
   icon: Icon,
   title,
   count,
-  bgColor = "bg-sky-100",
-  iconColor = "text-sky-600"
+  bgColor = "bg-[#e3eeec]",
+  iconColor = "text-[#2b544e]"
 }: {
   icon: React.ComponentType<{ className?: string }>
   title: string
@@ -567,9 +568,9 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 1. 课程基本信息 ========== */}
           <section>
-            <SectionTitle icon={FileText} title="课程基本信息" bgColor="bg-sky-100" iconColor="text-sky-600" />
+            <SectionTitle icon={FileText} title="课程基本信息" bgColor="bg-[#e3eeec]" iconColor="text-[#2b544e]" />
             {courseInfo ? (
-              <div className="bg-sky-50/50 border border-sky-200 rounded-lg p-4 space-y-4">
+              <div className="bg-[#f3f8f7] border border-[#bdd1cd] rounded-lg p-4 space-y-4">
                 {/* 基础字段网格 */}
                 <div className="grid grid-cols-4 gap-4">
                   <InfoField label="课程名称" value={courseInfo.name} />
@@ -603,8 +604,8 @@ export function CanvasCourseReportPreview({
           {/* ========== 2. 课程要求 ========== */}
           {hasRequirements && (
             <section>
-              <SectionTitle icon={ClipboardCheck} title="课程要求" bgColor="bg-orange-100" iconColor="text-orange-600" />
-              <div className="bg-orange-50/50 border border-orange-200 rounded-lg p-4 space-y-3">
+              <SectionTitle icon={ClipboardCheck} title="课程要求" bgColor="bg-[#fae6d0]" iconColor="text-[#784112]" />
+              <div className="bg-[#fcf5ec] border border-[#e3c19d] rounded-lg p-4 space-y-3">
                 <div className="grid grid-cols-2 gap-4">
                   <TextBlock label="关于课堂出席政策及要求" value={metadata?.attendancePolicy} richText />
                   <TextBlock label="关于作业提交的政策及要求" value={metadata?.assignmentPolicy} richText />
@@ -621,8 +622,8 @@ export function CanvasCourseReportPreview({
           {/* ========== 3. 考核评价 ========== */}
           {hasAssessment && (
             <section>
-              <SectionTitle icon={Award} title="考核评价" bgColor="bg-emerald-100" iconColor="text-emerald-600" />
-              <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-4 space-y-4">
+              <SectionTitle icon={Award} title="考核评价" bgColor="bg-[#f4e9c8]" iconColor="text-[#61480d]" />
+              <div className="bg-[#fcf8ec] border border-[#dac795] rounded-lg p-4 space-y-4">
                 <div className="grid grid-cols-4 gap-4">
                   <InfoField label="考核方式" value={metadata?.assessmentMethod} />
                   <InfoField label="总成绩类型" value={metadata?.scoreType} />
@@ -633,12 +634,12 @@ export function CanvasCourseReportPreview({
                 {metadata?.scoreTable && metadata.scoreTable.rows && metadata.scoreTable.rows.length > 0 && (
                   <div>
                     <span className="text-sm text-muted-foreground">总成绩表格</span>
-                    <div className="mt-2 border border-emerald-200 rounded-lg overflow-hidden">
+                    <div className="mt-2 border border-[#dac795] rounded-lg overflow-hidden">
                       <table className="w-full text-sm">
-                        <thead className="bg-emerald-100">
+                        <thead className="bg-[#f4e9c8]">
                           <tr>
                             {metadata.scoreTable.headers.map((header, idx) => (
-                              <th key={idx} className="px-3 py-2 text-left font-medium text-emerald-700 border-b border-emerald-200">
+                              <th key={idx} className="px-3 py-2 text-left font-medium text-[#61480d] border-b border-[#dac795]">
                                 {header}
                               </th>
                             ))}
@@ -646,7 +647,7 @@ export function CanvasCourseReportPreview({
                         </thead>
                         <tbody>
                           {metadata.scoreTable.rows.map((row, rowIdx) => (
-                            <tr key={rowIdx} className="border-b border-emerald-100 last:border-b-0">
+                            <tr key={rowIdx} className="border-b border-[#eadcb6] last:border-b-0">
                               {metadata.scoreTable!.headers.map((header, colIdx) => (
                                 <td key={colIdx} className="px-3 py-2">
                                   {row[header] || "-"}
@@ -665,21 +666,21 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 4. 教学目标 ========== */}
           <section>
-            <SectionTitle icon={Target} title="教学目标" count={objectives.length} bgColor="bg-blue-100" iconColor="text-blue-600" />
+            <SectionTitle icon={Target} title="教学目标" count={objectives.length} bgColor="bg-[#f8e0d6]" iconColor="text-[#7a3322]" />
             {objectives.length > 0 ? (
-              <div className="border border-blue-200 rounded-lg overflow-hidden">
+              <div className="border border-[#e2b9aa] rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-blue-50">
+                  <thead className="bg-[#fcf4f0]">
                     <tr>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-blue-700 border-b border-blue-200 w-16">序号</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-blue-700 border-b border-blue-200">教学目标内容</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#7a3322] border-b border-[#e2b9aa] w-16">序号</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#7a3322] border-b border-[#e2b9aa]">教学目标内容</th>
                     </tr>
                   </thead>
                   <tbody>
                     {objectives.map((obj) => (
-                      <tr key={obj.id} className="border-b border-blue-100 last:border-b-0">
+                      <tr key={obj.id} className="border-b border-[#f0d8ce] last:border-b-0">
                         <td className="px-4 py-3 text-sm">
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-500 text-white text-sm font-medium">
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-[#a84a3e] text-white text-sm font-medium">
                             {obj.index}
                           </span>
                         </td>
@@ -698,22 +699,22 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 5. 课点列表 ========== */}
           <section>
-            <SectionTitle icon={Layers} title="课点列表" count={coursePoints.length} bgColor="bg-green-100" iconColor="text-green-600" />
+            <SectionTitle icon={Layers} title="课点列表" count={coursePoints.length} bgColor="bg-[#e7eedb]" iconColor="text-[#3f5422]" />
             {coursePoints.length > 0 ? (
-              <div className="border border-green-200 rounded-lg overflow-hidden">
+              <div className="border border-[#c5d1b2] rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-green-50">
+                  <thead className="bg-[#f6f8f1]">
                     <tr>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-green-700 border-b border-green-200 w-16">序号</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-green-700 border-b border-green-200">课点名称</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-green-700 border-b border-green-200">课点描述</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#3f5422] border-b border-[#c5d1b2] w-16">序号</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#3f5422] border-b border-[#c5d1b2]">课点名称</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#3f5422] border-b border-[#c5d1b2]">课点描述</th>
                     </tr>
                   </thead>
                   <tbody>
                     {coursePoints.map((point) => (
-                      <tr key={point.id} className="border-b border-green-100 last:border-b-0">
+                      <tr key={point.id} className="border-b border-[#dce4ce] last:border-b-0">
                         <td className="px-4 py-3 text-sm">
-                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-green-500 text-white text-xs font-medium">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded bg-[#5c7344] text-white text-xs font-medium">
                             {point.index}
                           </span>
                         </td>
@@ -733,31 +734,31 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 6. 章节项目 ========== */}
           <section>
-            <SectionTitle icon={BookOpen} title="章节项目" count={chapters.length} bgColor="bg-purple-100" iconColor="text-purple-600" />
+            <SectionTitle icon={BookOpen} title="章节项目" count={chapters.length} bgColor="bg-[#f1e2ea]" iconColor="text-[#66354d]" />
             {chapters.length > 0 ? (
-              <div className="border border-purple-200 rounded-lg overflow-hidden">
+              <div className="border border-[#d6bcc9] rounded-lg overflow-hidden">
                 <table className="w-full">
-                  <thead className="bg-purple-50">
+                  <thead className="bg-[#faf4f7]">
                     <tr>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-purple-700 border-b border-purple-200 w-16">序号</th>
-                      <th className="px-4 py-3 text-left text-sm font-semibold text-purple-700 border-b border-purple-200">名称</th>
-                      <th className="px-4 py-3 text-center text-sm font-semibold text-purple-700 border-b border-purple-200 w-24">理论学时</th>
-                      <th className="px-4 py-3 text-center text-sm font-semibold text-purple-700 border-b border-purple-200 w-24">实践学时</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#66354d] border-b border-[#d6bcc9] w-16">序号</th>
+                      <th className="px-4 py-3 text-left text-sm font-semibold text-[#66354d] border-b border-[#d6bcc9]">名称</th>
+                      <th className="px-4 py-3 text-center text-sm font-semibold text-[#66354d] border-b border-[#d6bcc9] w-24">理论学时</th>
+                      <th className="px-4 py-3 text-center text-sm font-semibold text-[#66354d] border-b border-[#d6bcc9] w-24">实践学时</th>
                     </tr>
                   </thead>
                   <tbody>
                     {chapters.map((chapter) => (
-                      <tr key={chapter.id} className="border-b border-purple-100 last:border-b-0">
+                      <tr key={chapter.id} className="border-b border-[#eadce3] last:border-b-0">
                         <td className="px-4 py-3 text-sm">{chapter.index}</td>
                         <td className="px-4 py-3 text-sm">{chapter.name}</td>
                         <td className="px-4 py-3 text-sm text-center">{chapter.theory_hours || 0}</td>
                         <td className="px-4 py-3 text-sm text-center">{chapter.practice_hours || 0}</td>
                       </tr>
                     ))}
-                    <tr className="bg-purple-100/50 font-semibold">
-                      <td colSpan={2} className="px-4 py-3 text-sm text-purple-700">合计</td>
-                      <td className="px-4 py-3 text-sm text-center text-purple-700">{totalTheoryHours}</td>
-                      <td className="px-4 py-3 text-sm text-center text-purple-700">{totalPracticeHours}</td>
+                    <tr className="bg-[#f1e2ea]/60 font-semibold">
+                      <td colSpan={2} className="px-4 py-3 text-sm text-[#66354d]">合计</td>
+                      <td className="px-4 py-3 text-sm text-center text-[#66354d]">{totalTheoryHours}</td>
+                      <td className="px-4 py-3 text-sm text-center text-[#66354d]">{totalPracticeHours}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -771,19 +772,19 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 7. KSA 列表 ========== */}
           <section>
-            <SectionTitle icon={Brain} title="KSA 列表" count={ksaItems.length} bgColor="bg-amber-100" iconColor="text-amber-600" />
+            <SectionTitle icon={Brain} title="KSA 列表" count={ksaItems.length} bgColor="bg-[#f5e7cb]" iconColor="text-[#5e4214]" />
             {ksaItems.length > 0 ? (
               <div className="grid grid-cols-3 gap-4">
                 {/* 知识 K */}
-                <div className="border border-amber-200 rounded-lg overflow-hidden">
-                  <div className="px-3 py-2 bg-amber-50 border-b border-amber-200 flex items-center gap-2">
-                    <Brain className="h-4 w-4 text-amber-700" />
-                    <span className="text-sm font-semibold text-amber-700">知识 ({ksaByCategory.K.length})</span>
+                <div className={`border ${KSA_WARM_THEME.K.border} rounded-lg overflow-hidden`}>
+                  <div className={`px-3 py-2 ${KSA_WARM_THEME.K.headerBg} border-b ${KSA_WARM_THEME.K.border} flex items-center gap-2`}>
+                    <Brain className={`h-4 w-4 ${KSA_WARM_THEME.K.text}`} />
+                    <span className={`text-sm font-semibold ${KSA_WARM_THEME.K.text}`}>知识 ({ksaByCategory.K.length})</span>
                   </div>
-                  <div className="divide-y divide-amber-100">
+                  <div className={`divide-y ${KSA_WARM_THEME.K.divider}`}>
                     {ksaByCategory.K.length > 0 ? ksaByCategory.K.map(item => (
                       <div key={item.id} className="px-3 py-2 text-sm">
-                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-amber-500 text-white text-xs font-medium mr-2">
+                        <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded ${KSA_WARM_THEME.K.solidBadge} text-xs font-medium mr-2`}>
                           K{item.index}
                         </span>
                         <span>{item.content}</span>
@@ -794,15 +795,15 @@ export function CanvasCourseReportPreview({
                   </div>
                 </div>
                 {/* 技能 S */}
-                <div className="border border-cyan-200 rounded-lg overflow-hidden">
-                  <div className="px-3 py-2 bg-cyan-50 border-b border-cyan-200 flex items-center gap-2">
-                    <Wrench className="h-4 w-4 text-cyan-700" />
-                    <span className="text-sm font-semibold text-cyan-700">技能 ({ksaByCategory.S.length})</span>
+                <div className={`border ${KSA_WARM_THEME.S.border} rounded-lg overflow-hidden`}>
+                  <div className={`px-3 py-2 ${KSA_WARM_THEME.S.headerBg} border-b ${KSA_WARM_THEME.S.border} flex items-center gap-2`}>
+                    <Wrench className={`h-4 w-4 ${KSA_WARM_THEME.S.text}`} />
+                    <span className={`text-sm font-semibold ${KSA_WARM_THEME.S.text}`}>技能 ({ksaByCategory.S.length})</span>
                   </div>
-                  <div className="divide-y divide-cyan-100">
+                  <div className={`divide-y ${KSA_WARM_THEME.S.divider}`}>
                     {ksaByCategory.S.length > 0 ? ksaByCategory.S.map(item => (
                       <div key={item.id} className="px-3 py-2 text-sm">
-                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-cyan-500 text-white text-xs font-medium mr-2">
+                        <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded ${KSA_WARM_THEME.S.solidBadge} text-xs font-medium mr-2`}>
                           S{item.index}
                         </span>
                         <span>{item.content}</span>
@@ -813,15 +814,15 @@ export function CanvasCourseReportPreview({
                   </div>
                 </div>
                 {/* 态度 A */}
-                <div className="border border-rose-200 rounded-lg overflow-hidden">
-                  <div className="px-3 py-2 bg-rose-50 border-b border-rose-200 flex items-center gap-2">
-                    <Heart className="h-4 w-4 text-rose-700" />
-                    <span className="text-sm font-semibold text-rose-700">态度 ({ksaByCategory.A.length})</span>
+                <div className={`border ${KSA_WARM_THEME.A.border} rounded-lg overflow-hidden`}>
+                  <div className={`px-3 py-2 ${KSA_WARM_THEME.A.headerBg} border-b ${KSA_WARM_THEME.A.border} flex items-center gap-2`}>
+                    <Heart className={`h-4 w-4 ${KSA_WARM_THEME.A.text}`} />
+                    <span className={`text-sm font-semibold ${KSA_WARM_THEME.A.text}`}>态度 ({ksaByCategory.A.length})</span>
                   </div>
-                  <div className="divide-y divide-rose-100">
+                  <div className={`divide-y ${KSA_WARM_THEME.A.divider}`}>
                     {ksaByCategory.A.length > 0 ? ksaByCategory.A.map(item => (
                       <div key={item.id} className="px-3 py-2 text-sm">
-                        <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-rose-500 text-white text-xs font-medium mr-2">
+                        <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded ${KSA_WARM_THEME.A.solidBadge} text-xs font-medium mr-2`}>
                           A{item.index}
                         </span>
                         <span>{item.content}</span>
@@ -841,17 +842,17 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 8. 课程矩阵 ========== */}
           <section>
-            <SectionTitle icon={Grid3X3} title="课程矩阵" bgColor="bg-indigo-100" iconColor="text-indigo-600" />
+            <SectionTitle icon={Grid3X3} title="课程矩阵" bgColor="bg-[#e6e9ef]" iconColor="text-[#384659]" />
             {courseMatrix && courseMatrix.objectives && courseMatrix.objectives.length > 0 ? (
-              <div className="border border-indigo-200 rounded-lg overflow-hidden overflow-x-auto">
+              <div className="border border-[#c5ccd8] rounded-lg overflow-hidden overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-indigo-50">
+                  <thead className="bg-[#f3f4f7]">
                     <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-indigo-700 border-b border-r border-indigo-200 whitespace-nowrap">
+                      <th className="px-3 py-2 text-left font-semibold text-[#384659] border-b border-r border-[#c5ccd8] whitespace-nowrap">
                         章节/项目
                       </th>
                       {courseMatrix.objectives.map((obj, idx) => (
-                        <th key={obj.id || idx} className="px-3 py-2 text-center font-semibold text-indigo-700 border-b border-r border-indigo-200 whitespace-nowrap min-w-[80px]">
+                        <th key={obj.id || idx} className="px-3 py-2 text-center font-semibold text-[#384659] border-b border-r border-[#c5ccd8] whitespace-nowrap min-w-[80px]">
                           目标{idx + 1}
                         </th>
                       ))}
@@ -859,8 +860,8 @@ export function CanvasCourseReportPreview({
                   </thead>
                   <tbody>
                     {courseMatrix.rows?.map((row, rowIdx) => (
-                      <tr key={row.chapter_id || rowIdx} className="border-b border-indigo-100 last:border-b-0">
-                        <td className="px-3 py-2 font-medium border-r border-indigo-100 whitespace-nowrap">
+                      <tr key={row.chapter_id || rowIdx} className="border-b border-[#e3e7ee] last:border-b-0">
+                        <td className="px-3 py-2 font-medium border-r border-[#e3e7ee] whitespace-nowrap">
                           {row.chapter_name}
                         </td>
                         {courseMatrix.objectives.map((obj, colIdx) => {
@@ -871,7 +872,7 @@ export function CanvasCourseReportPreview({
                             return found ? `课点${found.index}` : cp.name
                           }).join(", ")
                           return (
-                            <td key={`${rowIdx}-${colIdx}`} className="px-3 py-2 text-center border-r border-indigo-100 last:border-r-0">
+                            <td key={`${rowIdx}-${colIdx}`} className="px-3 py-2 text-center border-r border-[#e3e7ee] last:border-r-0">
                               {coursePointNames || "-"}
                             </td>
                           )
@@ -890,44 +891,44 @@ export function CanvasCourseReportPreview({
 
           {/* ========== 9. 项目矩阵 ========== */}
           <section>
-            <SectionTitle icon={Table} title="项目矩阵" count={projectMatrices.length} bgColor="bg-slate-100" iconColor="text-slate-600" />
+            <SectionTitle icon={Table} title="项目矩阵" count={projectMatrices.length} bgColor="bg-[#efe6dc]" iconColor="text-[#57422c]" />
             {projectMatrices.length > 0 ? (
               <div className="space-y-6">
                 {projectMatrices.map((matrix, matrixIndex) => (
-                  <div key={matrix.chapter_id} className="border border-slate-200 rounded-lg overflow-hidden">
+                  <div key={matrix.chapter_id} className="border border-[#d5c5b3] rounded-lg overflow-hidden">
                     {/* 章节标题 */}
-                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-slate-500 text-white text-xs font-medium">
+                    <div className="px-4 py-3 bg-[#f7f3ed] border-b border-[#e4dcd1] flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-[#6b6257] text-white text-xs font-medium">
                         {matrixIndex + 1}
                       </span>
-                      <span className="font-semibold text-slate-700">{matrix.chapter_name}</span>
+                      <span className="font-semibold text-[#57422c]">{matrix.chapter_name}</span>
                     </div>
                     {/* 矩阵表格 */}
                     {matrix.task_objectives && matrix.task_objectives.length > 0 ? (
                       <div className="overflow-x-auto">
                         <table className="w-full text-sm">
-                          <thead className="bg-slate-100">
+                          <thead className="bg-[#f5eee6]">
                             <tr>
-                              <th className="px-3 py-2 text-left font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">
+                              <th className="px-3 py-2 text-left font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">
                                 课点
                               </th>
                               {matrix.task_objectives.map((obj, idx) => (
-                                <th key={obj.id || idx} className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap min-w-[60px]">
+                                <th key={obj.id || idx} className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap min-w-[60px]">
                                   任务{idx + 1}
                                 </th>
                               ))}
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">学法</th>
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">教法</th>
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">学习产出</th>
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">周次</th>
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-r border-slate-200 whitespace-nowrap">理论</th>
-                              <th className="px-3 py-2 text-center font-semibold text-slate-700 border-b border-slate-200 whitespace-nowrap">实践</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">学法</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">教法</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">学习产出</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">周次</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-r border-[#e4dcd1] whitespace-nowrap">理论</th>
+                              <th className="px-3 py-2 text-center font-semibold text-[#57422c] border-b border-[#e4dcd1] whitespace-nowrap">实践</th>
                             </tr>
                           </thead>
                           <tbody>
                             {matrix.rows?.map((row, rowIdx) => (
-                              <tr key={row.course_point_id || rowIdx} className="border-b border-slate-100 last:border-b-0">
-                                <td className="px-3 py-2 font-medium border-r border-slate-100 whitespace-nowrap">
+                              <tr key={row.course_point_id || rowIdx} className="border-b border-[#eee7dd] last:border-b-0">
+                                <td className="px-3 py-2 font-medium border-r border-[#eee7dd] whitespace-nowrap">
                                   {row.course_point_name}
                                 </td>
                                 {matrix.task_objectives.map((obj, colIdx) => {
@@ -943,28 +944,28 @@ export function CanvasCourseReportPreview({
                                     return found ? `${found.category}${found.index}` : ksa.name
                                   }).filter(Boolean).join(", ")
                                   return (
-                                    <td key={`${rowIdx}-${colIdx}`} className="px-3 py-2 text-center border-r border-slate-100">
+                                    <td key={`${rowIdx}-${colIdx}`} className="px-3 py-2 text-center border-r border-[#eee7dd]">
                                       {ksaLabels || "-"}
                                     </td>
                                   )
                                 })}
-                                <td className="px-3 py-2 text-center border-r border-slate-100">{row.learning_method || "-"}</td>
-                                <td className="px-3 py-2 text-center border-r border-slate-100">{row.teaching_method || "-"}</td>
-                                <td className="px-3 py-2 text-center border-r border-slate-100">{row.learning_output || "-"}</td>
-                                <td className="px-3 py-2 text-center border-r border-slate-100">{row.week || "-"}</td>
-                                <td className="px-3 py-2 text-center border-r border-slate-100">{row.theory_hours || 0}</td>
+                                <td className="px-3 py-2 text-center border-r border-[#eee7dd]">{row.learning_method || "-"}</td>
+                                <td className="px-3 py-2 text-center border-r border-[#eee7dd]">{row.teaching_method || "-"}</td>
+                                <td className="px-3 py-2 text-center border-r border-[#eee7dd]">{row.learning_output || "-"}</td>
+                                <td className="px-3 py-2 text-center border-r border-[#eee7dd]">{row.week || "-"}</td>
+                                <td className="px-3 py-2 text-center border-r border-[#eee7dd]">{row.theory_hours || 0}</td>
                                 <td className="px-3 py-2 text-center">{row.practice_hours || 0}</td>
                               </tr>
                             ))}
                             {/* 合计行 */}
-                            <tr className="bg-slate-100/50 font-semibold">
-                              <td colSpan={matrix.task_objectives.length + 5} className="px-3 py-2 text-right text-slate-700 border-r border-slate-200">
+                            <tr className="bg-[#f5eee6]/70 font-semibold">
+                              <td colSpan={matrix.task_objectives.length + 5} className="px-3 py-2 text-right text-[#57422c] border-r border-[#e4dcd1]">
                                 合计
                               </td>
-                              <td className="px-3 py-2 text-center text-slate-700 border-r border-slate-200">
+                              <td className="px-3 py-2 text-center text-[#57422c] border-r border-[#e4dcd1]">
                                 {matrix.rows?.reduce((sum, r) => sum + (r.theory_hours || 0), 0) || 0}
                               </td>
-                              <td className="px-3 py-2 text-center text-slate-700">
+                              <td className="px-3 py-2 text-center text-[#57422c]">
                                 {matrix.rows?.reduce((sum, r) => sum + (r.practice_hours || 0), 0) || 0}
                               </td>
                             </tr>

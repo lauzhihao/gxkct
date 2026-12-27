@@ -3,6 +3,7 @@
 import { memo, useCallback } from "react"
 import { Layers } from "lucide-react"
 import { BasePanelNode } from "./base-panel-node"
+import { KSA_WARM_THEME } from "@/components/flow/utils/types"
 import type { PanelData } from "@/components/canvas-elements/types"
 
 interface KsaPanelNodeProps {
@@ -29,9 +30,9 @@ interface KsaPanelNodeProps {
   selected?: boolean
 }
 
-// KSA渐变色样式：从左到右 K(黄色/amber) -> S(青色/cyan) -> A(粉色/rose)
+// KSA暖矿物渐变：K(暖蜜赭) -> S(暖茶橄榄) -> A(陶土玫瑰)
 const ksaGradientStyle: React.CSSProperties = {
-  background: "linear-gradient(to right, rgb(253 230 138 / 0.9), rgb(165 243 252 / 0.9), rgb(253 164 175 / 0.9))",
+  background: "linear-gradient(90deg, #f5e7cb 0%, #e7eedb 52%, #f6e1dc 100%)",
 }
 
 /**
@@ -72,21 +73,21 @@ export const KsaPanelNode = memo(function KsaPanelNode({
       labelCn: "知识",
       labelEn: "Knowledge",
       value: stats.K,
-      className: "border-amber-300 bg-amber-50/85 text-amber-900 hover:bg-amber-100",
+      className: `${KSA_WARM_THEME.K.border} ${KSA_WARM_THEME.K.softBg} ${KSA_WARM_THEME.K.text} ${KSA_WARM_THEME.K.hoverBg}`,
     },
     {
       key: "S",
       labelCn: "技能",
       labelEn: "Skill",
       value: stats.S,
-      className: "border-cyan-300 bg-cyan-50/85 text-cyan-900 hover:bg-cyan-100",
+      className: `${KSA_WARM_THEME.S.border} ${KSA_WARM_THEME.S.softBg} ${KSA_WARM_THEME.S.text} ${KSA_WARM_THEME.S.hoverBg}`,
     },
     {
       key: "A",
       labelCn: "态度",
       labelEn: "Attitude",
       value: stats.A,
-      className: "border-rose-300 bg-rose-50/85 text-rose-900 hover:bg-rose-100",
+      className: `${KSA_WARM_THEME.A.border} ${KSA_WARM_THEME.A.softBg} ${KSA_WARM_THEME.A.text} ${KSA_WARM_THEME.A.hoverBg}`,
     },
   ]
 
@@ -100,10 +101,10 @@ export const KsaPanelNode = memo(function KsaPanelNode({
       icon={<Layers className="h-4 w-4" />}
       title="KSA"
       headerStyle={ksaGradientStyle}
-      borderColorClass="border-amber-300"
-      bgColorClass="bg-amber-50/60 backdrop-blur-sm"
-      textColorClass="text-amber-700"
-      handleColorClass="!bg-amber-500"
+      borderColorClass="border-[#dcc5a1]"
+      bgColorClass="bg-[#fcf7ee]/80 backdrop-blur-sm"
+      textColorClass="text-[#5e4214]"
+      handleColorClass="!bg-[#a37936]"
       showLeftHandle={true}
       childCount={data.childCount}
       onAdd={undefined}

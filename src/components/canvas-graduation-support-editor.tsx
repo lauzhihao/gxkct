@@ -24,6 +24,7 @@ import { cn } from "@/shared/utils/utils"
 import { TreeApi } from "@/lib/api/tree-api"
 import type { TreeNode } from "@/types"
 import type { GraduationSupportData } from "./canvas-elements/types"
+import { SUPPORT_WARM_THEME } from "@/components/flow/utils/types"
 
 const treeApiInstance = new TreeApi()
 
@@ -43,7 +44,7 @@ function highlightText(text: string, keyword: string): React.ReactNode {
   return (
     <>
       {before}
-      <mark className="bg-yellow-200 text-inherit rounded-sm px-0.5">{match}</mark>
+      <mark className="bg-[#f7e3a1] text-inherit rounded-sm px-0.5">{match}</mark>
       {typeof after === "string" && after.length > 0 ? highlightText(after, keyword) : null}
     </>
   )
@@ -308,12 +309,12 @@ export function CanvasGraduationSupportEditor({
       <div className="flex-1 overflow-hidden p-6">
         <div className="h-full flex flex-col">
           {/* 标题 */}
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 rounded-lg bg-[#faf3df] border border-[#e3d2a6] px-4 py-3">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-sm bg-emerald-500" />
-              <h3 className="text-base font-semibold text-foreground">专业矩阵管理</h3>
+              <div className="w-2 h-2 rounded-sm bg-[#9c7e38]" />
+              <h3 className="text-base font-semibold text-[#61480d]">专业矩阵管理</h3>
               {supportCount > 0 && (
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-[#7c6122]">
                   ({supportCount} 个支撑关系)
                 </span>
               )}
@@ -423,7 +424,7 @@ export function CanvasGraduationSupportEditor({
           <div className="flex-1 overflow-auto">
             {isLoadingRequirements ? (
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                <Loader2 className="w-6 h-6 animate-spin mb-2 text-emerald-500" />
+                <Loader2 className="w-6 h-6 animate-spin mb-2 text-[#9c7e38]" />
                 <p className="text-sm">加载毕业要求数据...</p>
               </div>
             ) : requirements.length === 0 ? (
@@ -485,7 +486,7 @@ export function CanvasGraduationSupportEditor({
                             {visibleIndices.length}/{req.indicators.length}
                           </span>
                         ) : indicatorSupportCount > 0 ? (
-                          <span className="flex-shrink-0 text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <span className="flex-shrink-0 text-xs text-[#61480d] bg-[#f5ead0] px-2 py-0.5 rounded-full border border-[#dac795]">
                             {indicatorSupportCount}/{req.indicators.length}
                           </span>
                         ) : null}
@@ -522,10 +523,10 @@ export function CanvasGraduationSupportEditor({
                                       "border",
                                       lockOrganizationSelection ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:shadow-sm",
                                       indicator.supportLevel === "strong"
-                                        ? "bg-orange-500 text-white border-orange-500 shadow-sm"
+                                        ? SUPPORT_WARM_THEME.strong.activeSolid
                                         : lockOrganizationSelection
-                                          ? "bg-orange-50 text-orange-700 border-orange-200"
-                                          : "bg-orange-50 text-orange-700 border-orange-200 hover:border-orange-400 hover:bg-orange-100",
+                                          ? SUPPORT_WARM_THEME.strong.idleSoft
+                                          : SUPPORT_WARM_THEME.strong.hoverSoft,
                                     )}
                                   >
                                     强支撑
@@ -539,10 +540,10 @@ export function CanvasGraduationSupportEditor({
                                       "border",
                                       lockOrganizationSelection ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:shadow-sm",
                                       indicator.supportLevel === "weak"
-                                        ? "bg-green-500 text-white border-green-500 shadow-sm"
+                                        ? SUPPORT_WARM_THEME.weak.activeSolid
                                         : lockOrganizationSelection
-                                          ? "bg-green-50 text-green-700 border-green-200"
-                                          : "bg-green-50 text-green-700 border-green-200 hover:border-green-400 hover:bg-green-100",
+                                          ? SUPPORT_WARM_THEME.weak.idleSoft
+                                          : SUPPORT_WARM_THEME.weak.hoverSoft,
                                     )}
                                   >
                                     弱支撑

@@ -10,6 +10,7 @@ import { Button } from "@/shared/components/ui/button"
 import { Loader2, Plus } from "lucide-react"
 import type { CourseMatrixData, CourseMatrixCoursePoint } from "./canvas-elements/types"
 import { SupportLabel } from "@/shared/components/support-label"
+import { SUPPORT_WARM_THEME } from "@/components/flow/utils/types"
 import { buildSupportLabelDisplay } from "@/shared/utils/support-label-display"
 import {
   Dialog,
@@ -294,8 +295,8 @@ function CoursePointSelectionDialog({
                       onClick={() => handleToggle(cp.id, "strong")}
                       className={`px-2 py-1 text-xs rounded border transition-colors ${
                         localSelections[cp.id] === "strong"
-                          ? "bg-orange-100 text-orange-700 border-orange-300"
-                          : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100"
+                          ? SUPPORT_WARM_THEME.strong.activeSoft
+                          : SUPPORT_WARM_THEME.inactive
                       }`}
                     >
                       强支撑
@@ -305,8 +306,8 @@ function CoursePointSelectionDialog({
                       onClick={() => handleToggle(cp.id, "weak")}
                       className={`px-2 py-1 text-xs rounded border transition-colors ${
                         localSelections[cp.id] === "weak"
-                          ? "bg-green-100 text-green-700 border-green-300"
-                          : "bg-gray-50 text-gray-400 border-gray-200 hover:bg-gray-100"
+                          ? SUPPORT_WARM_THEME.weak.activeSoft
+                          : SUPPORT_WARM_THEME.inactive
                       }`}
                     >
                       弱支撑
@@ -523,8 +524,8 @@ export function CanvasCourseMatrixEditor({
   return (
     <div className="flex flex-col h-full">
       {/* 标题栏 */}
-      <div className="px-6 py-4 flex-shrink-0 bg-indigo-50 border-b border-indigo-100">
-        <h3 className="text-lg font-medium text-indigo-700">
+      <div className="px-6 py-4 flex-shrink-0 bg-[#eef0f4] border-b border-[#cfd5df]">
+        <h3 className="text-lg font-medium text-[#384659]">
           课程矩阵 - {localMatrixData.course_name}
         </h3>
       </div>
@@ -532,18 +533,18 @@ export function CanvasCourseMatrixEditor({
       {/* 矩阵表格 */}
       <div className="flex-1 overflow-auto p-4">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-gray-50 sticky top-0">
+          <thead className="bg-[#f6f4ef] sticky top-0">
             <tr>
-              <th className="px-4 py-3 text-left font-medium text-gray-600 border border-gray-200 bg-gray-100 min-w-[150px]">
+              <th className="px-4 py-3 text-left font-medium text-[#384659] border border-[#e4dfd6] bg-[#f3f4f7] min-w-[150px]">
                 章节
               </th>
               {localMatrixData.objectives.map((obj) => (
                 <th
                   key={obj.id}
-                  className="px-4 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100 min-w-[200px]"
+                  className="px-4 py-3 text-center font-medium text-stone-600 border border-[#e4dfd6] bg-[#f3f4f7] min-w-[200px]"
                 >
-                  <div className="text-indigo-600">目标{obj.index}</div>
-                  <div className="text-xs text-gray-500 mt-1 line-clamp-2">
+                  <div className="text-[#384659]">目标{obj.index}</div>
+                  <div className="text-xs text-stone-500 mt-1 line-clamp-2">
                     {obj.content}
                   </div>
                 </th>
@@ -552,8 +553,8 @@ export function CanvasCourseMatrixEditor({
           </thead>
           <tbody>
             {localMatrixData.rows.map((row) => (
-              <tr key={row.chapter_id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-700 border border-gray-200 bg-white font-medium">
+              <tr key={row.chapter_id} className="hover:bg-[#f8f5ef]">
+                <td className="px-4 py-3 text-stone-700 border border-[#e4dfd6] bg-[#fffdfa] font-medium">
                   {row.chapter_index}. {row.chapter_name}
                 </td>
                 {localMatrixData.objectives.map((obj) => {
@@ -561,7 +562,7 @@ export function CanvasCourseMatrixEditor({
                   return (
                     <td
                       key={obj.id}
-                      className="px-3 py-3 border border-gray-200 bg-white align-top"
+                      className="px-3 py-3 border border-[#e4dfd6] bg-[#fffdfa] align-top"
                     >
                       {/* 标签和添加按钮在同一个 flex-wrap 容器内，加号跟随最后一个标签 */}
                       <div className="flex flex-wrap gap-1.5 justify-center items-center">
@@ -583,10 +584,10 @@ export function CanvasCourseMatrixEditor({
                         {/* 添加按钮 - 始终跟随在最后一个标签右侧 */}
                         <button
                           onClick={() => handleOpenSelection(row.chapter_id, obj.id)}
-                          className="w-6 h-6 flex-shrink-0 rounded-full border-2 border-dashed border-indigo-300 hover:border-indigo-500 hover:bg-indigo-50 flex items-center justify-center transition-all group"
+                          className="w-6 h-6 flex-shrink-0 rounded-full border-2 border-dashed border-[#b6c0cf] hover:border-[#657488] hover:bg-[#eef0f4] flex items-center justify-center transition-all group"
                           title="添加课点"
                         >
-                          <Plus className="w-3 h-3 text-indigo-400 group-hover:text-indigo-600" />
+                          <Plus className="w-3 h-3 text-[#738296] group-hover:text-[#384659]" />
                         </button>
                       </div>
                     </td>

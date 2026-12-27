@@ -38,12 +38,12 @@ export const ObjectiveNode = memo(function ObjectiveNode({
       progressMessage={nodeData.progressMessage}
       icon={<Target className="h-4 w-4" />}
       title={`教学目标 ${nodeData.index}`}
-      headerColorClass="bg-blue-100"
-      borderColorClass="border-blue-200"
-      textColorClass="text-blue-700"
+      headerColorClass="bg-[#f8e0d6]"
+      borderColorClass="border-[#eac8bc]"
+      textColorClass="text-[#7a3322]"
       width={280}
     >
-      <p className="text-sm text-gray-700 line-clamp-3">{nodeData.content}</p>
+      <p className="text-sm text-stone-700 line-clamp-3">{nodeData.content}</p>
       {Array.isArray(nodeData.supports) && nodeData.supports.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {nodeData.supports

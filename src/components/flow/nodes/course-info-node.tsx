@@ -42,9 +42,9 @@ function InfoItem({
   if (!value && value !== 0) return null
   return (
     <div className={`flex items-center gap-1.5 text-xs ${className}`}>
-      {Icon && <Icon className="w-3 h-3 text-gray-400 flex-shrink-0" />}
-      <span className="text-gray-400 flex-shrink-0">{label}</span>
-      <span className="text-gray-600 truncate">{value}</span>
+      {Icon && <Icon className="w-3 h-3 text-stone-400 flex-shrink-0" />}
+      <span className="text-stone-400 flex-shrink-0">{label}</span>
+      <span className="text-stone-600 truncate">{value}</span>
     </div>
   )
 }
@@ -109,10 +109,10 @@ export const CourseInfoNode = memo(function CourseInfoNode({
       isRefreshing={nodeData.isRefreshing}
       icon={<BookOpen className="h-4 w-4" />}
       title={nodeData.name || "未命名课程"}
-      headerColorClass="bg-sky-100"
-      borderColorClass="border-sky-200"
-      textColorClass="text-sky-700"
-      handleColorClass="!bg-sky-500"
+      headerColorClass="bg-[#e3eeec]"
+      borderColorClass="border-[#bdd1cd]"
+      textColorClass="text-[#2b544e]"
+      handleColorClass="!bg-[#5a857e]"
       width={520}
       showTargetHandle={true}
       onEdit={handleEdit}
@@ -123,27 +123,27 @@ export const CourseInfoNode = memo(function CourseInfoNode({
         {/* 课程类型、课程性质和学时标签 */}
         <div className="flex items-center gap-2 flex-wrap">
           {metadata?.courseType && (
-            <span className="px-2 py-0.5 bg-amber-50 text-amber-600 text-xs rounded border border-amber-200">
+            <span className="px-2 py-0.5 bg-[#fcf5ec] text-[#784112] text-xs rounded border border-[#e3c19d]">
               {metadata.courseType}
             </span>
           )}
           {metadata?.courseNatureName && (
-            <span className="px-2 py-0.5 bg-sky-50 text-sky-600 text-xs rounded border border-sky-200">
+            <span className="px-2 py-0.5 bg-[#eef5f3] text-[#2b544e] text-xs rounded border border-[#bdd1cd]">
               {metadata.courseNatureName}
             </span>
           )}
           {theoryPeriod > 0 && (
-            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 text-xs rounded border border-blue-200">
+            <span className="px-2 py-0.5 bg-[#eef0f4] text-[#384659] text-xs rounded border border-[#c5ccd8]">
               理论{theoryPeriod}学时
             </span>
           )}
           {practicePeriod > 0 && (
-            <span className="px-2 py-0.5 bg-teal-50 text-teal-600 text-xs rounded border border-teal-200">
+            <span className="px-2 py-0.5 bg-[#f4f7ee] text-[#3f5422] text-xs rounded border border-[#c5d1b2]">
               实践{practicePeriod}学时
             </span>
           )}
           {metadata?.credits !== undefined && metadata.credits > 0 && (
-            <span className="px-2 py-0.5 bg-purple-50 text-purple-600 text-xs rounded border border-purple-200">
+            <span className="px-2 py-0.5 bg-[#f8eff3] text-[#66354d] text-xs rounded border border-[#d6bcc9]">
               {metadata.credits}学分
             </span>
           )}
@@ -160,12 +160,12 @@ export const CourseInfoNode = memo(function CourseInfoNode({
 
         {/* 课程简介 */}
         {metadata?.introduction && (
-          <div className="border-t border-gray-100 pt-2">
-            <div className="max-h-28 overflow-hidden text-xs text-gray-500">
+          <div className="border-t border-[#ebe5dc] pt-2">
+            <div className="max-h-28 overflow-hidden text-xs text-stone-500">
               <SafeRichTextContent
                 content={metadata.introduction}
-                className="[&_ol]:pl-4 [&_p]:text-xs [&_p]:text-gray-500 [&_p]:leading-relaxed [&_p+*]:mt-1 [&_table]:text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_ul]:pl-4"
-                plainTextClassName="text-xs text-gray-500 leading-relaxed whitespace-pre-wrap"
+                className="[&_ol]:pl-4 [&_p]:text-xs [&_p]:text-stone-500 [&_p]:leading-relaxed [&_p+*]:mt-1 [&_table]:text-xs [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1 [&_ul]:pl-4"
+                plainTextClassName="text-xs text-stone-500 leading-relaxed whitespace-pre-wrap"
               />
             </div>
           </div>

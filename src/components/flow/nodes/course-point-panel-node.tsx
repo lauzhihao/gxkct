@@ -80,11 +80,11 @@ export const CoursePointPanelNode = memo(function CoursePointPanelNode({
       isRefreshing={data.isRefreshing}
       icon={<BookOpen className="h-4 w-4" />}
       title="课点信息"
-      headerColorClass="bg-green-100/90"
-      borderColorClass="border-green-300"
-      bgColorClass="bg-green-50/60 backdrop-blur-sm"
-      textColorClass="text-green-700"
-      handleColorClass="!bg-green-500"
+      headerColorClass="bg-[#e7eedb]/90"
+      borderColorClass="border-[#c5d1b2]"
+      bgColorClass="bg-[#f6f8f1]/80 backdrop-blur-sm"
+      textColorClass="text-[#3f5422]"
+      handleColorClass="!bg-[#6e854e]"
       showLeftHandle={true}
       childCount={data.childCount}
       onAdd={handleAdd}
@@ -97,12 +97,12 @@ export const CoursePointPanelNode = memo(function CoursePointPanelNode({
       {showFoldBar ? (
         <div className="relative h-full pointer-events-none">
           <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 flex justify-center">
-            <div className="flex items-center gap-2 rounded bg-slate-50/90 px-2 py-0.5 text-xs text-slate-600">
+            <div className="flex items-center gap-2 rounded bg-[#f6f4ee]/95 px-2 py-0.5 text-xs text-stone-600">
               <span>已显示 {visibleCount}/{totalCount} 条课点</span>
               <button
                 type="button"
                 onClick={handleToggleExpand}
-                className="rounded border border-slate-300 bg-white px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-100"
+                className="rounded border border-[#dad3c7] bg-[#fffdfa] px-2 py-0.5 text-xs text-stone-700 hover:bg-[#efeae1]"
               >
                 {data.isExpanded ? "收起详情" : `展开剩余 ${hiddenCount} 条`}
               </button>

@@ -51,86 +51,86 @@
   transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.1s cubic-bezier(0.22, 1, 0.36, 1),
               border-color 0.1s ease;
-  /* 添加微妙的背景纹理感 */
+  /* 暖纸微妙光泽 */
   background-image: linear-gradient(
     135deg,
-    rgba(255, 255, 255, 0.8) 0%,
-    rgba(255, 255, 255, 0.95) 50%,
-    rgba(255, 255, 255, 0.85) 100%
+    rgba(255, 253, 250, 0.88) 0%,
+    rgba(255, 252, 247, 0.97) 50%,
+    rgba(253, 249, 243, 0.9) 100%
   );
 }
 
 /* 节点悬停效果 - 仅增强阴影，不发生位移 */
 .canvas-node-base:hover {
   box-shadow:
-    0 12px 28px -8px rgba(0, 0, 0, 0.12),
-    0 6px 12px -6px rgba(0, 0, 0, 0.06),
-    0 2px 4px -2px rgba(0, 0, 0, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    0 12px 28px -8px rgba(72, 54, 38, 0.12),
+    0 6px 12px -6px rgba(72, 54, 38, 0.06),
+    0 2px 4px -2px rgba(72, 54, 38, 0.04),
+    inset 0 1px 0 rgba(255, 253, 250, 0.7);
 }
 
-/* 节点选中状态 - 发光效果 */
+/* 节点选中状态 - 暖陶土高亮边框 */
 .canvas-node-selected {
   box-shadow:
-    0 0 0 2.5px var(--primary),
-    0 0 24px -4px var(--primary),
-    0 0 40px -8px color-mix(in srgb, var(--primary) 40%, transparent),
-    0 10px 30px -8px rgba(0, 0, 0, 0.18);
+    0 0 0 2.5px #b86339,
+    0 0 24px -4px rgba(184, 99, 57, 0.32),
+    0 0 40px -8px rgba(184, 99, 57, 0.18),
+    0 10px 30px -8px rgba(72, 54, 38, 0.16);
   transform: translateY(-2px) scale(1.005);
 }
 
-/* 选中状态节点的悬停效果 - 保持发光边框，不被普通hover覆盖 */
+/* 选中状态节点的悬停效果 - 保持高亮边框，不被普通hover覆盖 */
 .canvas-node-base.canvas-node-selected:hover {
   box-shadow:
-    0 0 0 2.5px var(--primary),
-    0 0 24px -4px var(--primary),
-    0 0 40px -8px color-mix(in srgb, var(--primary) 40%, transparent),
-    0 10px 30px -8px rgba(0, 0, 0, 0.18);
+    0 0 0 2.5px #b86339,
+    0 0 24px -4px rgba(184, 99, 57, 0.32),
+    0 0 40px -8px rgba(184, 99, 57, 0.18),
+    0 10px 30px -8px rgba(72, 54, 38, 0.16);
 }
 
 /* 节点拖动状态 */
 .canvas-node-dragging {
   transform: scale(1.025) rotate(0.5deg);
   box-shadow:
-    0 24px 48px -12px rgba(0, 0, 0, 0.22),
-    0 12px 24px -8px rgba(0, 0, 0, 0.12),
-    0 0 0 2px var(--primary),
-    0 0 32px -8px var(--primary);
+    0 24px 48px -12px rgba(72, 54, 38, 0.2),
+    0 12px 24px -8px rgba(72, 54, 38, 0.12),
+    0 0 0 2px #b86339,
+    0 0 32px -8px rgba(184, 99, 57, 0.36);
   z-index: 100;
 }
 
 /* ============ 画布节点高亮样式 ============ */
 
-/* 基础高亮效果 - 柔和蓝色边框+平滑脉冲动画 */
+/* 基础高亮效果 - 柔和暖陶土边框+平滑脉冲动画 */
 .canvas-node-highlighted {
   box-shadow:
-    0 0 0 3px rgba(0, 112, 243, 0.45),
-    0 0 16px -2px rgba(0, 112, 243, 0.25),
-    0 0 32px -4px rgba(0, 112, 243, 0.15),
-    0 6px 16px rgba(0, 0, 0, 0.1);
+    0 0 0 3px rgba(184, 99, 57, 0.42),
+    0 0 16px -2px rgba(184, 99, 57, 0.24),
+    0 0 32px -4px rgba(184, 99, 57, 0.14),
+    0 6px 16px rgba(72, 54, 38, 0.1);
   animation: canvas-highlight-pulse 2.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes canvas-highlight-pulse {
   0%, 100% {
     box-shadow:
-      0 0 0 3px rgba(0, 112, 243, 0.45),
-      0 0 16px -2px rgba(0, 112, 243, 0.25),
-      0 0 32px -4px rgba(0, 112, 243, 0.15),
-      0 6px 16px rgba(0, 0, 0, 0.1);
+      0 0 0 3px rgba(184, 99, 57, 0.42),
+      0 0 16px -2px rgba(184, 99, 57, 0.24),
+      0 0 32px -4px rgba(184, 99, 57, 0.14),
+      0 6px 16px rgba(72, 54, 38, 0.1);
     transform: scale(1);
   }
   50% {
     box-shadow:
-      0 0 0 4px rgba(0, 112, 243, 0.55),
-      0 0 24px -2px rgba(0, 112, 243, 0.35),
-      0 0 48px -4px rgba(0, 112, 243, 0.2),
-      0 8px 20px rgba(0, 0, 0, 0.12);
+      0 0 0 4px rgba(184, 99, 57, 0.54),
+      0 0 24px -2px rgba(184, 99, 57, 0.34),
+      0 0 48px -4px rgba(184, 99, 57, 0.2),
+      0 8px 20px rgba(72, 54, 38, 0.12);
     transform: scale(1.008);
   }
 }
 
-/* 彩虹边框高亮效果（可选） */
+/* 暖矿物边框高亮效果（可选） */
 .canvas-node-rainbow-highlight {
   position: relative;
   border: 3px solid transparent;
@@ -146,14 +146,13 @@
   padding: 3px;
   background: linear-gradient(
     90deg,
-    #f79533,
-    #f37055,
-    #ef4e7b,
-    #a166ab,
-    #5073b8,
-    #1098ad,
-    #07b39b,
-    #f79533
+    #d48446,
+    #c4684d,
+    #b88736,
+    #758c5a,
+    #96627b,
+    #b56058,
+    #d48446
   );
   background-size: 200% 100%;
   -webkit-mask:
@@ -201,8 +200,8 @@
 .react-flow__handle:hover {
   scale: 1.25;
   box-shadow:
-    0 0 0 5px rgba(0, 112, 243, 0.15),
-    0 0 12px rgba(0, 112, 243, 0.25);
+    0 0 0 5px rgba(184, 99, 57, 0.16),
+    0 0 12px rgba(184, 99, 57, 0.26);
 }
 
 /* 连接点连接中状态 */
@@ -213,13 +212,13 @@
 @keyframes handle-pulse {
   0%, 100% {
     scale: 1;
-    box-shadow: 0 0 0 0 rgba(0, 112, 243, 0.5);
+    box-shadow: 0 0 0 0 rgba(184, 99, 57, 0.45);
   }
   50% {
     scale: 1.15;
     box-shadow:
-      0 0 0 8px rgba(0, 112, 243, 0.08),
-      0 0 16px rgba(0, 112, 243, 0.2);
+      0 0 0 8px rgba(184, 99, 57, 0.08),
+      0 0 16px rgba(184, 99, 57, 0.22);
   }
 }
 
@@ -268,8 +267,8 @@
 /* 加载遮罩 - 带动态波浪扫描效果 */
 .canvas-loading-overlay {
   animation: canvas-loading-fade-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  /* 基础半透明深色背景 */
-  background-color: rgba(0, 0, 0, 0.5);
+  /* 暖棕半透明遮罩 */
+  background-color: rgba(44, 37, 31, 0.48);
   overflow: hidden;
   container-type: inline-size;
   padding-inline: 16px;
@@ -338,14 +337,13 @@
   letter-spacing: 0.02em;
   background: linear-gradient(
     90deg,
-    #f79533,
-    #f37055,
-    #ef4e7b,
-    #a166ab,
-    #5073b8,
-    #1098ad,
-    #07b39b,
-    #f79533
+    #d48446,
+    #c4684d,
+    #b88736,
+    #758c5a,
+    #96627b,
+    #b56058,
+    #d48446
   );
   background-size: 200% 100%;
   background-clip: text;
@@ -442,8 +440,8 @@
 }
 
 .canvas-table-row:hover {
-  background-color: rgba(20, 184, 166, 0.1);
-  box-shadow: inset 3px 0 0 rgba(20, 184, 166, 0.5);
+  background-color: rgba(184, 137, 51, 0.09);
+  box-shadow: inset 3px 0 0 rgba(184, 137, 51, 0.48);
 }
 
 /* KSA标签悬停效果 */
@@ -468,9 +466,9 @@
 
 /* ============ 画布视觉增强样式 ============ */
 
-/* React Flow 画布容器背景 */
+/* React Flow 画布容器背景（暖象牙纸底） */
 .react-flow {
-  background-color: #fafbfc;
+  background-color: #faf8f5;
 }
 
 /* MiniMap 视觉增强 */
@@ -545,13 +543,13 @@
 
 /* 边悬停效果 */
 .react-flow__edge:hover .react-flow__edge-path {
-  filter: drop-shadow(0 0 4px rgba(0, 112, 243, 0.4));
+  filter: drop-shadow(0 0 4px rgba(184, 99, 57, 0.42));
 }
 
 /* 选中的边 */
 .react-flow__edge.selected .react-flow__edge-path {
   stroke-width: 3;
-  filter: drop-shadow(0 0 6px rgba(0, 112, 243, 0.5));
+  filter: drop-shadow(0 0 6px rgba(184, 99, 57, 0.52));
 }
 
 /* ============ 画布滚动区域优化 ============ */
@@ -614,11 +612,11 @@
   0%, 100% {
     opacity: 1;
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7);
+    box-shadow: 0 0 0 0 rgba(98, 133, 78, 0.65);
   }
   50% {
     opacity: 0.6;
     transform: scale(0.85);
-    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0);
+    box-shadow: 0 0 0 4px rgba(98, 133, 78, 0);
   }
 }

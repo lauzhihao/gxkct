@@ -38,16 +38,16 @@ export const CoursePointNode = memo(function CoursePointNode({
       progressMessage={nodeData.progressMessage}
       icon={<Lightbulb className="h-4 w-4" />}
       title={nodeData.name || `课点${nodeData.index}`}
-      headerColorClass="bg-green-100"
-      borderColorClass="border-green-200"
-      textColorClass="text-green-700"
+      headerColorClass="bg-[#e7eedb]"
+      borderColorClass="border-[#d2dcc2]"
+      textColorClass="text-[#3f5422]"
       width={280}
     >
       {/* [MOD] 正文仅显示 description，name 作为卡片标题 */}
       {nodeData.description ? (
-        <p className="text-sm text-gray-600 line-clamp-2">{nodeData.description}</p>
+        <p className="text-sm text-stone-600 line-clamp-2">{nodeData.description}</p>
       ) : (
-        <p className="text-sm text-gray-400 italic">暂无描述</p>
+        <p className="text-sm text-stone-400 italic">暂无描述</p>
       )}
     </BaseStaticCardNode>
   )

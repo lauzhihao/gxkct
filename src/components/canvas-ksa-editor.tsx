@@ -6,6 +6,7 @@ import { Button } from "@/shared/components/ui/button"
 import { Textarea } from "@/shared/components/ui/textarea"
 import { ExpandableTextarea } from "@/shared/components/ui/expandable-textarea"
 import { cn } from "@/shared/utils/utils"
+import { KSA_WARM_THEME } from "@/components/flow/utils/types"
 import type { KsaItemData } from "./canvas-elements/types"
 
 interface CanvasKsaEditorProps {
@@ -24,37 +25,37 @@ interface FooterMessage {
   tone: "default" | "error"
 }
 
-// KSA 类别配置，与课程矩阵 KSA 管理弹窗保持一致
+// KSA 类别配置（复用画布暖矿物子色板）
 const KSA_CONFIG = {
   K: {
     englishTitle: "Knowledge",
     chineseTitle: "知识",
     icon: Brain,
-    colorClass: "text-blue-700",
-    bgClass: "bg-blue-50",
-    borderClass: "border-blue-300",
-    hoverBgClass: "hover:bg-blue-50",
-    ringClass: "ring-blue-700",
+    colorClass: KSA_WARM_THEME.K.text,
+    bgClass: KSA_WARM_THEME.K.softBg,
+    borderClass: KSA_WARM_THEME.K.border,
+    hoverBgClass: KSA_WARM_THEME.K.hoverBg,
+    ringClass: KSA_WARM_THEME.K.ring,
   },
   S: {
     englishTitle: "Skills",
     chineseTitle: "技能",
     icon: Wrench,
-    colorClass: "text-green-700",
-    bgClass: "bg-green-50",
-    borderClass: "border-green-300",
-    hoverBgClass: "hover:bg-green-50",
-    ringClass: "ring-green-700",
+    colorClass: KSA_WARM_THEME.S.text,
+    bgClass: KSA_WARM_THEME.S.softBg,
+    borderClass: KSA_WARM_THEME.S.border,
+    hoverBgClass: KSA_WARM_THEME.S.hoverBg,
+    ringClass: KSA_WARM_THEME.S.ring,
   },
   A: {
     englishTitle: "Attitude",
     chineseTitle: "态度",
     icon: Heart,
-    colorClass: "text-purple-700",
-    bgClass: "bg-purple-50",
-    borderClass: "border-purple-300",
-    hoverBgClass: "hover:bg-purple-50",
-    ringClass: "ring-purple-700",
+    colorClass: KSA_WARM_THEME.A.text,
+    bgClass: KSA_WARM_THEME.A.softBg,
+    borderClass: KSA_WARM_THEME.A.border,
+    hoverBgClass: KSA_WARM_THEME.A.hoverBg,
+    ringClass: KSA_WARM_THEME.A.ring,
   },
 } as const
 
@@ -349,7 +350,7 @@ export function CanvasKsaEditor({
                   <div
                     key={item.id}
                     className={cn(
-                      "rounded-xl border border-transparent bg-slate-50/80 px-3 py-2.5 transition-all duration-200 ease-out hover:scale-[1.015] hover:shadow-md hover:shadow-black/5",
+                      "rounded-xl border border-transparent bg-[#f8f5ef]/90 px-3 py-2.5 transition-all duration-200 ease-out hover:scale-[1.015] hover:shadow-md hover:shadow-black/5",
                       "ring-1 ring-transparent",
                       config.hoverBgClass
                     )}

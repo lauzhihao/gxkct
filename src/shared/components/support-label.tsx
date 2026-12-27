@@ -3,6 +3,7 @@
 import { Star, X } from "lucide-react"
 import { cn } from "@/shared/utils/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/shared/components/ui/tooltip"
+import { SUPPORT_WARM_THEME } from "@/components/flow/utils/types"
 
 interface SupportLabelProps {
   title: string
@@ -66,8 +67,8 @@ export function SupportLabel({
         hasTooltip && "transition-transform duration-150 ease-out origin-center hover:scale-[1.2]",
         labelSize,
         padding,
-        isStrong && "bg-orange-100 border border-orange-300 text-orange-700 hover:bg-orange-200",
-        !isStrong && "bg-green-100 border border-green-300 text-green-700 hover:bg-green-200",
+        isStrong && SUPPORT_WARM_THEME.strong.chip,
+        !isStrong && SUPPORT_WARM_THEME.weak.chip,
       )}
     >
       <Star className={cn(iconSize, "flex-shrink-0", isStrong && "fill-current")} />
@@ -104,7 +105,7 @@ export function SupportLabel({
       >
         <div className={cn(
           "flex items-center gap-1.5",
-          isStrong ? "text-orange-700" : "text-green-700",
+          isStrong ? SUPPORT_WARM_THEME.strong.text : SUPPORT_WARM_THEME.weak.text,
         )}>
           <Star className={cn(tipsIconSize, "flex-shrink-0", isStrong && "fill-current")} />
           <span className="leading-relaxed">{tooltipText}</span>

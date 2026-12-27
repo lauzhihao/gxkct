@@ -22,7 +22,7 @@ import {
 } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import "./flow/canvas.css"
-import { FlowNodeType, FlowEdgeType } from "./flow/utils/types"
+import { FlowNodeType, FlowEdgeType, MINIMAP_NODE_COLORS } from "./flow/utils/types"
 import { CustomZoomControls } from "./flow/controls/custom-zoom-controls"
 import type { CanvasLayoutMode } from "./flow/utils/canvas-layout"
 import { CanvasLayoutProvider } from "./flow/utils/canvas-layout-context"
@@ -950,25 +950,7 @@ function AiCanvasPanelInner({
   // MiniMap 节点颜色
   const nodeColor = useCallback((node: Node) => {
     const nodeType = node.type as FlowNodeType
-    const colorMap: Partial<Record<FlowNodeType, string>> = {
-      [FlowNodeType.COURSE_INFO]: "#0ea5e9",
-      [FlowNodeType.OBJECTIVE]: "#3b82f6",
-      [FlowNodeType.COURSE_POINT]: "#22c55e",
-      [FlowNodeType.CHAPTER]: "#a855f7",
-      [FlowNodeType.KSA]: "#f59e0b",
-      [FlowNodeType.COURSE_MATRIX]: "#6366f1",
-      [FlowNodeType.PROJECT_MATRIX]: "#64748b",
-      [FlowNodeType.COURSE_REPORT]: "#f43f5e",
-      // Panel 节点颜色（使用比对应 Card 更深的色调）
-      [FlowNodeType.OBJECTIVE_PANEL]: "#2563eb",
-      [FlowNodeType.COURSE_POINT_PANEL]: "#16a34a",
-      [FlowNodeType.CHAPTER_PANEL]: "#9333ea",
-      [FlowNodeType.KSA_PANEL]: "#d97706",
-      [FlowNodeType.GRADUATION_SUPPORT_PANEL]: "#059669",
-      [FlowNodeType.SOURCE_DOCUMENT_PANEL]: "#ea580c",
-      [FlowNodeType.SOURCE_DOCUMENT]: "#f97316",
-    }
-    return colorMap[nodeType] || "#64748b"
+    return MINIMAP_NODE_COLORS[nodeType] || "#8c7b6b"
   }, [])
 
   // 默认边样式（使用贝塞尔曲线 + 彩虹渐变）
@@ -1020,7 +1002,7 @@ function AiCanvasPanelInner({
             <Background
               variant={BackgroundVariant.Lines}
               gap={24}
-              color="#d1d5db"
+              color="#e5dfd5"
               lineWidth={1}
               patternClassName="canvas-dashed-pattern"
             />
@@ -1046,8 +1028,8 @@ function AiCanvasPanelInner({
                 pannable
                 position="bottom-left"
                 style={{
-                  backgroundColor: "rgba(255, 255, 255, 0.9)",
-                  border: "1px solid #e2e8f0",
+                  backgroundColor: "rgba(253, 251, 247, 0.92)",
+                  border: "1px solid #e5dfd5",
                   borderRadius: "8px",
                 }}
               />

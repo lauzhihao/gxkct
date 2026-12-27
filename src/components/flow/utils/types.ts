@@ -130,28 +130,121 @@ export const NODE_DEFAULT_SIZES: Record<FlowNodeType, { width: number; height: n
 }
 
 /**
- * 节点颜色配置
+ * 节点颜色配置（暖纸矿物色系）
+ * 所有 Tailwind 类均以静态字符串字面量声明，确保 Tailwind v4 完整扫描编译。
  */
 export const NODE_COLORS: Record<FlowNodeType, { bg: string; border: string; text: string }> = {
-  // 源文档节点（使用橙色系）
-  [FlowNodeType.SOURCE_DOCUMENT_PANEL]: { bg: "bg-orange-50/50", border: "border-orange-300", text: "text-orange-700" },
-  [FlowNodeType.SOURCE_DOCUMENT]: { bg: "bg-orange-50", border: "border-orange-200", text: "text-orange-700" },
+  // 源文档节点（暖杏砂）
+  [FlowNodeType.SOURCE_DOCUMENT_PANEL]: { bg: "bg-[#fcf5ec]/80", border: "border-[#e3c19d]", text: "text-[#784112]" },
+  [FlowNodeType.SOURCE_DOCUMENT]: { bg: "bg-[#fae6d0]", border: "border-[#ead0b3]", text: "text-[#784112]" },
   // 课程相关节点
-  [FlowNodeType.COURSE_INFO]: { bg: "bg-sky-50", border: "border-sky-200", text: "text-sky-700" },
-  [FlowNodeType.OBJECTIVE]: { bg: "bg-blue-50", border: "border-blue-200", text: "text-blue-700" },
-  [FlowNodeType.COURSE_POINT]: { bg: "bg-green-50", border: "border-green-200", text: "text-green-700" },
-  [FlowNodeType.CHAPTER]: { bg: "bg-purple-50", border: "border-purple-200", text: "text-purple-700" },
-  [FlowNodeType.KSA]: { bg: "bg-amber-50", border: "border-amber-200", text: "text-amber-700" },
-  [FlowNodeType.COURSE_MATRIX]: { bg: "bg-indigo-50", border: "border-indigo-200", text: "text-indigo-700" },
-  [FlowNodeType.PROJECT_MATRIX]: { bg: "bg-slate-50", border: "border-slate-200", text: "text-slate-700" },
-  [FlowNodeType.COURSE_REPORT]: { bg: "bg-rose-50", border: "border-rose-200", text: "text-rose-700" },
-  // Panel 节点颜色（与对应的 Card 节点颜色一致，但使用虚线边框）
-  [FlowNodeType.OBJECTIVE_PANEL]: { bg: "bg-blue-50/50", border: "border-blue-300", text: "text-blue-700" },
-  [FlowNodeType.COURSE_POINT_PANEL]: { bg: "bg-green-50/50", border: "border-green-300", text: "text-green-700" },
-  [FlowNodeType.CHAPTER_PANEL]: { bg: "bg-purple-50/50", border: "border-purple-300", text: "text-purple-700" },
-  [FlowNodeType.KSA_PANEL]: { bg: "bg-amber-50/50", border: "border-amber-300", text: "text-amber-700" },
-  [FlowNodeType.GRADUATION_SUPPORT_PANEL]: { bg: "bg-emerald-50/50", border: "border-emerald-300", text: "text-emerald-700" },
+  [FlowNodeType.COURSE_INFO]: { bg: "bg-[#e3eeec]", border: "border-[#bdd1cd]", text: "text-[#2b544e]" },
+  [FlowNodeType.OBJECTIVE]: { bg: "bg-[#f8e0d6]", border: "border-[#eac8bc]", text: "text-[#7a3322]" },
+  [FlowNodeType.COURSE_POINT]: { bg: "bg-[#e7eedb]", border: "border-[#d2dcc2]", text: "text-[#3f5422]" },
+  [FlowNodeType.CHAPTER]: { bg: "bg-[#f1e2ea]", border: "border-[#e0cbd6]", text: "text-[#66354d]" },
+  [FlowNodeType.KSA]: { bg: "bg-[#f5e7cb]", border: "border-[#dcc5a1]", text: "text-[#5e4214]" },
+  [FlowNodeType.COURSE_MATRIX]: { bg: "bg-[#e6e9ef]", border: "border-[#c5ccd8]", text: "text-[#384659]" },
+  [FlowNodeType.PROJECT_MATRIX]: { bg: "bg-[#efe6dc]", border: "border-[#d5c5b3]", text: "text-[#57422c]" },
+  [FlowNodeType.COURSE_REPORT]: { bg: "bg-[#f7dfe3]", border: "border-[#e0b7be]", text: "text-[#782c39]" },
+  // Panel 节点颜色（与对应 Card 保持同色系）
+  [FlowNodeType.OBJECTIVE_PANEL]: { bg: "bg-[#fcf4f0]/80", border: "border-[#e2b9aa]", text: "text-[#7a3322]" },
+  [FlowNodeType.COURSE_POINT_PANEL]: { bg: "bg-[#f6f8f1]/80", border: "border-[#c5d1b2]", text: "text-[#3f5422]" },
+  [FlowNodeType.CHAPTER_PANEL]: { bg: "bg-[#faf4f7]/80", border: "border-[#d6bcc9]", text: "text-[#66354d]" },
+  [FlowNodeType.KSA_PANEL]: { bg: "bg-[#fcf7ee]/80", border: "border-[#dcc5a1]", text: "text-[#5e4214]" },
+  [FlowNodeType.GRADUATION_SUPPORT_PANEL]: { bg: "bg-[#fcf8ec]/80", border: "border-[#dac795]", text: "text-[#61480d]" },
 }
+
+/**
+ * MiniMap 节点颜色（与暖纸矿物色系一一对应）
+ */
+export const MINIMAP_NODE_COLORS: Partial<Record<FlowNodeType, string>> = {
+  [FlowNodeType.COURSE_INFO]: "#5a857e",
+  [FlowNodeType.OBJECTIVE]: "#c77763",
+  [FlowNodeType.COURSE_POINT]: "#849b64",
+  [FlowNodeType.CHAPTER]: "#ad7a92",
+  [FlowNodeType.KSA]: "#ba904c",
+  [FlowNodeType.COURSE_MATRIX]: "#657488",
+  [FlowNodeType.PROJECT_MATRIX]: "#8c7258",
+  [FlowNodeType.COURSE_REPORT]: "#ad5866",
+  [FlowNodeType.OBJECTIVE_PANEL]: "#b3614d",
+  [FlowNodeType.COURSE_POINT_PANEL]: "#6e854e",
+  [FlowNodeType.CHAPTER_PANEL]: "#96627b",
+  [FlowNodeType.KSA_PANEL]: "#a37936",
+  [FlowNodeType.GRADUATION_SUPPORT_PANEL]: "#9c7e38",
+  [FlowNodeType.SOURCE_DOCUMENT_PANEL]: "#b5743c",
+  [FlowNodeType.SOURCE_DOCUMENT]: "#cc8b52",
+}
+
+/**
+ * 画布连线暖矿物渐变色
+ */
+export const WARM_EDGE_COLORS = [
+  "#c97a3e",
+  "#b8614b",
+  "#b88933",
+  "#758c5a",
+  "#96627b",
+  "#8c6d4e",
+] as const
+
+/**
+ * K / S / A 暖矿物子色板（画布卡片、统计块、编辑器、报告预览统一复用）
+ */
+export const KSA_WARM_THEME = {
+  K: {
+    headerBg: "bg-[#f6ead0]",
+    softBg: "bg-[#fcf7ec]",
+    border: "border-[#ddc69c]",
+    text: "text-[#6b4b12]",
+    hoverBg: "hover:bg-[#f2e2bf]",
+    ring: "ring-[#8c641d]",
+    solidBadge: "bg-[#9e6b20] text-white",
+    divider: "divide-[#eee1c7]",
+  },
+  S: {
+    headerBg: "bg-[#e7eedb]",
+    softBg: "bg-[#f6f8f1]",
+    border: "border-[#c5d1b2]",
+    text: "text-[#3f5422]",
+    hoverBg: "hover:bg-[#dfe8cf]",
+    ring: "ring-[#5c7344]",
+    solidBadge: "bg-[#5c7344] text-white",
+    divider: "divide-[#dbe4cb]",
+  },
+  A: {
+    headerBg: "bg-[#f7e2dd]",
+    softBg: "bg-[#fcf4f2]",
+    border: "border-[#e0bab2]",
+    text: "text-[#783328]",
+    hoverBg: "hover:bg-[#f2d6cf]",
+    ring: "ring-[#9e4c3f]",
+    solidBadge: "bg-[#a64b3e] text-white",
+    divider: "divide-[#eed5cf]",
+  },
+} as const
+
+/**
+ * 强支撑 / 弱支撑 统一暖色标签与按钮样式
+ */
+export const SUPPORT_WARM_THEME = {
+  strong: {
+    chip: "bg-[#faeadb] border border-[#e2b996] text-[#854017] hover:bg-[#f4dec8]",
+    text: "text-[#854017]",
+    activeSolid: "bg-[#b35622] text-white border-[#b35622] shadow-sm",
+    activeSoft: "bg-[#faeadb] text-[#854017] border-[#dfa97e] font-medium",
+    idleSoft: "bg-[#faeadb]/65 text-[#854017] border-[#e8cbb1]",
+    hoverSoft: "bg-[#faeadb]/65 text-[#854017] border-[#e8cbb1] hover:border-[#cf976d] hover:bg-[#faeadb]",
+  },
+  weak: {
+    chip: "bg-[#eef0e6] border border-[#c6ceb6] text-[#445632] hover:bg-[#e3e8d7]",
+    text: "text-[#445632]",
+    activeSolid: "bg-[#556b3e] text-white border-[#556b3e] shadow-sm",
+    activeSoft: "bg-[#eef0e6] text-[#445632] border-[#bcc6a8] font-medium",
+    idleSoft: "bg-[#eef0e6]/65 text-[#445632] border-[#d2dac2]",
+    hoverSoft: "bg-[#eef0e6]/65 text-[#445632] border-[#d2dac2] hover:border-[#9fab86] hover:bg-[#eef0e6]",
+  },
+  inactive: "bg-[#f7f5f0] text-stone-400 border-[#e4dfd6] hover:bg-[#efeae1] hover:text-stone-600",
+} as const
 
 /**
  * 获取组件颜色配置（用于重做标签）- Tailwind 类名格式

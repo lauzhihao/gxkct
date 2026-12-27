@@ -83,11 +83,11 @@ export const GraduationSupportPanelNode = memo(function GraduationSupportPanelNo
       isRefreshing={data.isRefreshing}
       icon={<Shield className="h-4 w-4" />}
       title="专业支撑关系"
-      headerColorClass="bg-teal-100/70"
-      borderColorClass="border-teal-400/70"
-      bgColorClass="bg-teal-50/40 backdrop-blur-sm"
-      textColorClass="text-teal-900"
-      handleColorClass="!bg-teal-700"
+      headerColorClass="bg-[#f4e9c8]/90"
+      borderColorClass="border-[#dac795]"
+      bgColorClass="bg-[#fcf8ec]/80 backdrop-blur-sm"
+      textColorClass="text-[#61480d]"
+      handleColorClass="!bg-[#9c7e38]"
       showLeftHandle={true}
       showRightHandle={true}
       childCount={hasData ? supportedIndicators.length : 0}

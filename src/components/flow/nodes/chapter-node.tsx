@@ -34,23 +34,23 @@ export const ChapterNodeComponent = memo(function ChapterNodeComponent({
       progressMessage={typeof progressMessage === "string" ? progressMessage : null}
       icon={<FileText className="h-4 w-4" />}
       title={data.name}
-      headerColorClass="bg-purple-100"
-      borderColorClass="border-purple-200"
-      textColorClass="text-purple-700"
+      headerColorClass="bg-[#f1e2ea]"
+      borderColorClass="border-[#e0cbd6]"
+      textColorClass="text-[#66354d]"
       width={280}
     >
       <div className="flex items-center gap-3 text-sm">
-        <div className="flex items-center gap-1 text-purple-600">
+        <div className="flex items-center gap-1 text-[#734058]">
           <Clock className="h-3.5 w-3.5" />
           <span>{totalHours} 学时</span>
         </div>
-        <span className="text-gray-400 text-xs">
+        <span className="text-stone-400 text-xs">
           (理论 {data.theory_hours || 0} / 实践 {data.practice_hours || 0})
         </span>
       </div>
       {Array.isArray(data.ksa_contents) && data.ksa_contents.length > 0 && (
-        <div className="mt-2 border-t border-purple-100 pt-2 text-xs text-gray-600">
-          <div className="mb-1 font-medium text-purple-700">关联知识 / 技能 / 态度</div>
+        <div className="mt-2 border-t border-[#eadce3] pt-2 text-xs text-stone-600">
+          <div className="mb-1 font-medium text-[#66354d]">关联知识 / 技能 / 态度</div>
           <ul className="space-y-0.5">
             {data.ksa_contents.map((content, index) => (
               <li key={String(index) + "-" + content} className="break-words" title={content}>{content}</li>

@@ -8,18 +8,7 @@ import {
   type Edge,
   type EdgeProps,
 } from "@xyflow/react"
-import type { FlowEdgeData } from "../utils/types"
-
-// 彩虹渐变颜色（与画布分割线配色一致）
-const RAINBOW_COLORS = [
-  "#f79533",
-  "#f37055",
-  "#ef4e7b",
-  "#a166ab",
-  "#5073b8",
-  "#1098ad",
-  "#07b39b",
-]
+import { WARM_EDGE_COLORS, type FlowEdgeData } from "../utils/types"
 
 /**
  * 支撑关系边组件
@@ -59,10 +48,10 @@ export const SupportEdge = memo(function SupportEdge({
       {/* SVG 渐变定义 */}
       <defs>
         <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-          {RAINBOW_COLORS.map((color, index) => (
+          {WARM_EDGE_COLORS.map((color, index) => (
             <stop
               key={color}
-              offset={`${(index / (RAINBOW_COLORS.length - 1)) * 100}%`}
+              offset={`${(index / (WARM_EDGE_COLORS.length - 1)) * 100}%`}
               stopColor={color}
             />
           ))}
@@ -98,8 +87,8 @@ export const SupportEdge = memo(function SupportEdge({
                 transition-all duration-150 ease-out
                 hover:scale-110 hover:shadow-md cursor-default
                 ${isStrong
-                  ? "bg-indigo-100 text-indigo-600 hover:bg-indigo-200"
-                  : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                  ? "bg-[#faeadb] text-[#854017] border border-[#e2b996] hover:bg-[#f4dec8]"
+                  : "bg-[#f2eee7] text-[#5e554a] border border-[#d8d0c4] hover:bg-[#e8e2d8]"
                 }
               `}
             >
@@ -109,7 +98,7 @@ export const SupportEdge = memo(function SupportEdge({
 
           {/* 自定义标签 */}
           {data?.label && !data?.strength && (
-            <span className="px-1.5 py-0.5 rounded text-xs bg-white border border-gray-200 text-gray-600 shadow-sm transition-all duration-150 ease-out hover:scale-105 hover:shadow-md cursor-default">
+            <span className="px-1.5 py-0.5 rounded text-xs bg-[#fffdfa] border border-[#e5dfd5] text-stone-600 shadow-sm transition-all duration-150 ease-out hover:scale-105 hover:shadow-md cursor-default">
               {data.label}
             </span>
           )}

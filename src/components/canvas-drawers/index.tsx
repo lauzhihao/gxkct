@@ -523,9 +523,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
         open={editDialog.open && editDialog.nodeType === FlowNodeType.COURSE_INFO}
         onOpenChange={(open) => setEditDialog(prev => ({ ...prev, open }))}
       >
-        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 overflow-y-auto">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border">
-            <SheetTitle>编辑课程信息</SheetTitle>
+        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 overflow-y-auto bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#edf4f2] border-b border-[#c8dad6]">
+            <SheetTitle className="text-[#2b544e]">编辑课程信息</SheetTitle>
           </SheetHeader>
           {editDialog.nodeType === FlowNodeType.COURSE_INFO && (
             <div className="p-6">
@@ -582,9 +582,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[720px] sm:max-w-[720px] p-0 flex flex-col">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
-            <SheetTitle>课点管理</SheetTitle>
+        <SheetContent side="right" className="w-[720px] sm:max-w-[720px] p-0 flex flex-col bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#eff3e7] border-b border-[#d1dbc1] flex-shrink-0">
+            <SheetTitle className="text-[#3f5422]">课点管理</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
             <CanvasCoursePointEditor
@@ -608,9 +608,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[75vw] sm:max-w-[75vw] p-0 flex flex-col">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
-            <SheetTitle>KSA管理</SheetTitle>
+        <SheetContent side="right" className="w-[75vw] sm:max-w-[75vw] p-0 flex flex-col bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#faf2e3] border-b border-[#e4d2b2] flex-shrink-0">
+            <SheetTitle className="text-[#5e4214]">KSA管理</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
             <CanvasKsaEditor
@@ -632,9 +632,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
-            <SheetTitle>编辑章节列表</SheetTitle>
+        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#f6ecf1] border-b border-[#dfd0d7] flex-shrink-0">
+            <SheetTitle className="text-[#66354d]">编辑章节列表</SheetTitle>
           </SheetHeader>
           <div className="flex-1 overflow-hidden">
             <CanvasChapterEditor
@@ -656,9 +656,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
-            <SheetTitle>编辑教学目标</SheetTitle>
+        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#fbece6] border-b border-[#e8c6b9] flex-shrink-0">
+            <SheetTitle className="text-[#7a3322]">编辑教学目标</SheetTitle>
           </SheetHeader>
           <div className="flex-1 min-h-0 overflow-hidden">
             <CanvasObjectiveEditor
@@ -683,7 +683,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="bottom" className="h-[70vh] p-0 flex flex-col">
+        <SheetContent side="bottom" className="h-[70vh] p-0 flex flex-col bg-[#fdfbf7]">
           <SheetHeader className="sr-only">
             <SheetTitle>编辑课程矩阵</SheetTitle>
           </SheetHeader>
@@ -708,7 +708,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="bottom" className="h-[70vh] p-0 flex flex-col">
+        <SheetContent side="bottom" className="h-[70vh] p-0 flex flex-col bg-[#fdfbf7]">
           <SheetHeader className="sr-only">
             <SheetTitle>编辑项目矩阵</SheetTitle>
           </SheetHeader>
@@ -733,9 +733,9 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 flex flex-col">
-          <SheetHeader className="px-6 pt-6 pb-4 border-b border-border flex-shrink-0">
-            <SheetTitle>开课说明预览</SheetTitle>
+        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 flex flex-col bg-[#fdfbf7]">
+          <SheetHeader className="px-6 pt-6 pb-4 bg-[#faebee] border-b border-[#e5c5cb] flex-shrink-0">
+            <SheetTitle className="text-[#782c39]">开课说明预览</SheetTitle>
           </SheetHeader>
           {courseReportDrawer.open && (
             <div className="flex-1 min-h-0 flex flex-col">
@@ -764,7 +764,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col">
+        <SheetContent side="right" className="w-[700px] sm:max-w-[700px] p-0 flex flex-col bg-[#fdfbf7]">
           <SheetHeader className="sr-only">
             <SheetTitle>编辑源文档</SheetTitle>
           </SheetHeader>
@@ -790,7 +790,7 @@ export const CanvasDrawers = memo(function CanvasDrawers({
           }
         }}
       >
-        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 flex flex-col">
+        <SheetContent side="right" className="w-[800px] sm:max-w-[800px] p-0 flex flex-col bg-[#fdfbf7]">
           <SheetHeader className="sr-only">
             <SheetTitle>编辑专业矩阵</SheetTitle>
           </SheetHeader>

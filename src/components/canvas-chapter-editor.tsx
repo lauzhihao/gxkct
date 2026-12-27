@@ -150,7 +150,7 @@ export function CanvasChapterEditor({
           {/* 标题和添加按钮 */}
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-sm bg-purple-500" />
+              <div className="w-2 h-2 rounded-sm bg-[#96627b]" />
               <h3 className="text-base font-semibold text-foreground">章节项目管理</h3>
             </div>
             <Button size="sm" variant="outline" onClick={addChapter} className="gap-2 bg-transparent">

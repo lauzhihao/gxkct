@@ -65,11 +65,11 @@ export const SourceDocumentPanelNode = memo(function SourceDocumentPanelNode({
       isRefreshing={nodeData.isRefreshing}
       icon={<FileStack className="h-4 w-4" />}
       title="源文档"
-      headerColorClass="bg-orange-100"
-      borderColorClass="border-orange-300"
-      bgColorClass="bg-orange-50/30"
-      textColorClass="text-orange-700"
-      handleColorClass="!bg-orange-500"
+      headerColorClass="bg-[#fae6d0]"
+      borderColorClass="border-[#e3c19d]"
+      bgColorClass="bg-[#fcf5ec]/80"
+      textColorClass="text-[#784112]"
+      handleColorClass="!bg-[#b5743c]"
       width={width}
       height={height}
       showLeftHandle={false}

@@ -59,11 +59,11 @@ export const ObjectivePanelNode = memo(function ObjectivePanelNode({
       isRefreshing={data.isRefreshing}
       icon={<Target className="h-4 w-4" />}
       title="教学目标"
-      headerColorClass="bg-blue-100/90"
-      borderColorClass="border-blue-300"
-      bgColorClass="bg-blue-50/60 backdrop-blur-sm"
-      textColorClass="text-blue-700"
-      handleColorClass="!bg-blue-500"
+      headerColorClass="bg-[#f8e0d6]/90"
+      borderColorClass="border-[#e2b9aa]"
+      bgColorClass="bg-[#fcf4f0]/80 backdrop-blur-sm"
+      textColorClass="text-[#7a3322]"
+      handleColorClass="!bg-[#b3614d]"
       showLeftHandle={true}
       childCount={data.childCount}
       onAdd={handleAdd}

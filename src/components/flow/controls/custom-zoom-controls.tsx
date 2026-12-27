@@ -48,30 +48,30 @@ function SyncStatusIndicator({ isUploading, isLoading }: { isUploading: boolean;
     wasUploadingRef.current = isUploading
   }, [isUploading])
 
-  // 上传中或加载中：闪烁的绿点
+  // 上传中或加载中：闪烁的暖橄榄绿点
   if (isUploading || isLoading) {
     return (
       <ControlTooltip label={isLoading ? "正在加载" : "正在同步"}>
-        <div className="w-3 h-3 rounded-full bg-green-500 canvas-sync-pulse" />
+        <div className="w-3 h-3 rounded-full bg-[#62854e] canvas-sync-pulse" />
       </ControlTooltip>
     )
   }
 
   if (justCompleted) {
-    // 刚完成：绿色对勾
+    // 刚完成：暖橄榄对勾
     return (
       <ControlTooltip label="已同步">
-        <div className="w-4 h-4 flex items-center justify-center text-green-500">
+        <div className="w-4 h-4 flex items-center justify-center text-[#52733e]">
           <Check className="w-3.5 h-3.5" strokeWidth={3} />
         </div>
       </ControlTooltip>
     )
   }
 
-  // 空闲：静态绿点
+  // 空闲：静态暖橄榄绿点
   return (
     <ControlTooltip label="已同步">
-      <div className="w-3 h-3 rounded-full bg-green-500" />
+      <div className="w-3 h-3 rounded-full bg-[#62854e]" />
     </ControlTooltip>
   )
 }
@@ -162,17 +162,17 @@ export function CustomZoomControls({
 
   return (
     <TooltipProvider delayDuration={0}>
-      <Panel position="bottom-right" className="flex max-w-[calc(100%-24px)] items-center gap-1 overflow-x-auto bg-white border border-gray-200 rounded-lg shadow-sm p-1">
+      <Panel position="bottom-right" className="flex max-w-[calc(100%-24px)] items-center gap-1 overflow-x-auto bg-[#fffdfa]/95 border border-[#e5dfd5] rounded-lg shadow-sm p-1">
         <ControlTooltip label="缩小">
           <button
             onClick={handleZoomOut}
             className="p-1.5 rounded canvas-zoom-btn"
             aria-label="缩小"
           >
-            <Minus className="h-4 w-4 text-gray-600" />
+            <Minus className="h-4 w-4 text-stone-600" />
           </button>
         </ControlTooltip>
-        <span className="min-w-[48px] text-center text-sm text-gray-600 font-medium select-none canvas-zoom-text">
+        <span className="min-w-[48px] text-center text-sm text-stone-600 font-medium select-none canvas-zoom-text">
           {zoomPercentage}%
         </span>
         <ControlTooltip label="放大">
@@ -181,17 +181,17 @@ export function CustomZoomControls({
             className="p-1.5 rounded canvas-zoom-btn"
             aria-label="放大"
           >
-            <Plus className="h-4 w-4 text-gray-600" />
+            <Plus className="h-4 w-4 text-stone-600" />
           </button>
         </ControlTooltip>
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="w-px h-5 bg-[#e8e2d8] mx-1" />
         <ControlTooltip label="适应视图">
           <button
             onClick={() => fitView({ padding: 0.2, maxZoom: 1 })}
             className="p-1.5 rounded canvas-zoom-btn"
             aria-label="适应视图"
           >
-            <Maximize className="h-4 w-4 text-gray-600" />
+            <Maximize className="h-4 w-4 text-stone-600" />
           </button>
         </ControlTooltip>
         <ControlTooltip label={hasCourseReportNode ? "更新课程数据" : "请先完成课程设计/优化"}>
@@ -201,19 +201,19 @@ export function CustomZoomControls({
             className="p-1.5 rounded canvas-zoom-btn disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none disabled:hover:bg-transparent"
             aria-label={hasCourseReportNode ? "更新课程数据" : "请先完成课程设计/优化"}
           >
-            <Save className="h-4 w-4 text-gray-600" />
+            <Save className="h-4 w-4 text-stone-600" />
           </button>
         </ControlTooltip>
         {/* 同步状态指示器 */}
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="w-px h-5 bg-[#e8e2d8] mx-1" />
         <div className="px-1.5 flex items-center justify-center">
           <SyncStatusIndicator isUploading={isUploading} isLoading={isLoading} />
         </div>
-        <div className="w-px h-5 bg-gray-200 mx-1" />
+        <div className="w-px h-5 bg-[#e8e2d8] mx-1" />
         <ControlTooltip label="水平布局">
           <button
             onClick={() => onLayoutModeChange?.("horizontal")}
-            className={`p-1.5 rounded canvas-zoom-btn ${layoutMode === "horizontal" ? "bg-gray-100" : ""}`}
+            className={`p-1.5 rounded canvas-zoom-btn text-stone-600 ${layoutMode === "horizontal" ? "bg-[#f2ede4]" : ""}`}
             aria-label="水平布局"
           >
             <HorizontalLayoutIcon />
@@ -222,7 +222,7 @@ export function CustomZoomControls({
         <ControlTooltip label="垂直布局">
           <button
             onClick={() => onLayoutModeChange?.("vertical")}
-            className={`p-1.5 rounded canvas-zoom-btn ${layoutMode === "vertical" ? "bg-gray-100" : ""}`}
+            className={`p-1.5 rounded canvas-zoom-btn text-stone-600 ${layoutMode === "vertical" ? "bg-[#f2ede4]" : ""}`}
             aria-label="垂直布局"
           >
             <VerticalLayoutIcon />

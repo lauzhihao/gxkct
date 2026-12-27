@@ -145,10 +145,10 @@ export function CanvasSourceDocumentEditor({
   return (
     <div className="flex flex-col h-full">
       {/* 头部信息 */}
-      <div className="px-6 py-4 border-b border-border">
+      <div className="px-6 py-4 bg-[#fbf1e4]/75 border-b border-[#e8cfb3]">
         <div className="flex items-center gap-3">
           <div className="flex-1">
-            <h3 className="text-base font-semibold text-foreground">{displayFilename}</h3>
+            <h3 className="text-base font-semibold text-[#784112]">{displayFilename}</h3>
             <p className="text-sm text-muted-foreground mt-1">
               编辑解析后的文档内容（Markdown 格式）
             </p>
@@ -196,11 +196,11 @@ export function CanvasSourceDocumentEditor({
             <div className="px-6 pt-4">
               <TabsList className="grid w-full grid-cols-2 max-w-[240px]">
                 <TabsTrigger value="edit" className="gap-2">
-                  <Edit3 className="w-4 h-4 text-primary" />
+                  <Edit3 className="w-4 h-4 text-[#9c5a25]" />
                   编辑
                 </TabsTrigger>
                 <TabsTrigger value="preview" className="gap-2">
-                  <Eye className="w-4 h-4 text-primary" />
+                  <Eye className="w-4 h-4 text-[#9c5a25]" />
                   预览
                 </TabsTrigger>
               </TabsList>

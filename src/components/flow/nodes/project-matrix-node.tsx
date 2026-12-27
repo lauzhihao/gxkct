@@ -10,7 +10,7 @@ import type {
   KsaItemData,
   ProjectMatrixObjectiveSupport,
 } from "@/components/canvas-elements/types"
-import { FlowNodeType } from "@/components/flow/utils/types"
+import { FlowNodeType, SUPPORT_WARM_THEME } from "@/components/flow/utils/types"
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/shared/components/ui/tooltip"
 import { SupportLabel } from "@/shared/components/support-label"
 import { buildSupportLabelDisplay } from "@/shared/utils/support-label-display"
@@ -88,8 +88,8 @@ function KsaLabel({
         <span
           className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium cursor-pointer transition-transform duration-150 ease-out origin-center hover:scale-[1.2] canvas-ksa-tag ${
             isStrong
-              ? "bg-orange-100 border border-orange-300 text-orange-700 hover:bg-orange-200"
-              : "bg-green-100 border border-green-300 text-green-700 hover:bg-green-200"
+              ? SUPPORT_WARM_THEME.strong.chip
+              : SUPPORT_WARM_THEME.weak.chip
           }`}
         >
           <Star className={`w-3 h-3 ${isStrong ? "fill-current" : ""}`} />
@@ -97,7 +97,7 @@ function KsaLabel({
         </span>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-[300px]">
-        <div className={`flex items-center gap-1.5 ${isStrong ? "text-orange-700" : "text-green-700"}`}>
+        <div className={`flex items-center gap-1.5 ${isStrong ? SUPPORT_WARM_THEME.strong.text : SUPPORT_WARM_THEME.weak.text}`}>
           <Star className={`w-3 h-3 flex-shrink-0 ${isStrong ? "fill-current" : ""}`} />
           <span className="min-w-0 leading-relaxed">{tooltipContent}</span>
         </div>
@@ -195,7 +195,7 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
   const tableWidth = baseWidth + extraWidth
   const projectMatrixTitle = (
     <div className="flex items-center gap-2 min-w-0">
-      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-slate-700 px-2 text-xs font-semibold leading-none text-white">
+      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#6b5642] px-2 text-xs font-semibold leading-none text-white">
         {String(data.chapter_index)}
       </span>
       <span className="truncate">{data.chapter_name}</span>
@@ -212,10 +212,10 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
       progressMessage={data.progressMessage}
       icon={<LayoutGrid className="h-4 w-4" />}
       title={projectMatrixTitle}
-      headerColorClass="bg-slate-100"
-      borderColorClass="border-slate-300"
-      textColorClass="text-slate-700"
-      handleColorClass="!bg-slate-500"
+      headerColorClass="bg-[#efe6dc]"
+      borderColorClass="border-[#d5c5b3]"
+      textColorClass="text-[#57422c]"
+      handleColorClass="!bg-[#8c7258]"
       showLeftHandle={true}
       showRightHandle={true}
       width={tableWidth}
@@ -229,19 +229,19 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
       ) : (
         <>
           {/* 框高跟着窗口走，底边横向条留在可见范围内，不再固定到 1200px 表尾 */}
-          <div className="max-h-[min(1200px,calc(100dvh-160px))] overflow-auto rounded border border-slate-200" data-scrollable>
+          <div className="max-h-[min(1200px,calc(100dvh-160px))] overflow-auto rounded border border-[#e4dcd1]" data-scrollable>
             <table className="w-full text-sm border-collapse">
-              <thead className="bg-slate-50 sticky top-0 z-10">
+              <thead className="bg-[#f7f3ed] sticky top-0 z-10">
                 <tr>
                   {/* 课点列 */}
-                  <th className="px-3 py-2 text-left text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap">
+                  <th className="px-3 py-2 text-left text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap">
                     课点
                   </th>
                   {/* 动态任务目标列 */}
                   {taskObjectives.map((obj) => (
                     <th
                       key={obj.id}
-                      className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 min-w-[100px] max-w-[160px]"
+                      className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] min-w-[100px] max-w-[160px]"
                       title={obj.description}
                     >
                       <div className="text-xs leading-tight line-clamp-2">
@@ -250,22 +250,22 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                     </th>
                   ))}
                   {/* 固定列 */}
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap w-20">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap w-20">
                     学法
                   </th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap w-24">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap w-24">
                     教法
                   </th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap min-w-[120px]">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap min-w-[120px]">
                     学习产出
                   </th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap w-14">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap w-14">
                     周次
                   </th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-r border-slate-200 whitespace-nowrap w-14">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-r border-[#e4dcd1] whitespace-nowrap w-14">
                     理论
                   </th>
-                  <th className="px-3 py-2 text-center text-slate-600 font-medium border-b border-slate-200 whitespace-nowrap w-14">
+                  <th className="px-3 py-2 text-center text-[#57422c] font-medium border-b border-[#e4dcd1] whitespace-nowrap w-14">
                     实践
                   </th>
                 </tr>
@@ -289,10 +289,10 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                     <tr
                       key={row.course_point_id}
                       onClick={() => handleCoursePointClick(row.course_point_id)}
-                      className="border-t border-slate-100 cursor-pointer canvas-table-row"
+                      className="border-t border-[#eee7dd] cursor-pointer canvas-table-row"
                     >
                       {/* 课点名称 - 使用 SupportLabel 标签渲染 */}
-                      <td className="px-3 py-2 text-gray-700 border-r border-slate-200">
+                      <td className="px-3 py-2 text-stone-700 border-r border-[#e4dcd1]">
                         <SupportLabel
                           title={coursePointDisplay.title}
                           desc={coursePointDisplay.desc}
@@ -308,7 +308,7 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                       return (
                         <td
                           key={obj.id}
-                          className="px-2 py-2 text-center border-r border-slate-200"
+                          className="px-2 py-2 text-center border-r border-[#e4dcd1]"
                         >
                           {ksaItems.length > 0 ? (
                             <div className="flex flex-wrap gap-1 justify-center">
@@ -323,16 +323,16 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                       )
                     })}
                     {/* 学法 */}
-                    <td className="px-3 py-2 text-center text-gray-600 border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3 py-2 text-center text-stone-600 border-r border-[#e4dcd1] whitespace-nowrap">
                       {row.learning_method || "-"}
                     </td>
                     {/* 教法 */}
-                    <td className="px-3 py-2 text-center text-gray-600 border-r border-slate-200 whitespace-nowrap">
+                    <td className="px-3 py-2 text-center text-stone-600 border-r border-[#e4dcd1] whitespace-nowrap">
                       {row.teaching_method || "-"}
                     </td>
                     {/* 学习产出 */}
                     <td
-                      className="px-3 py-2 text-gray-600 border-r border-slate-200 max-w-[150px]"
+                      className="px-3 py-2 text-stone-600 border-r border-[#e4dcd1] max-w-[150px]"
                       title={row.learning_output}
                     >
                       <div className="text-xs leading-tight line-clamp-2">
@@ -340,15 +340,15 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                       </div>
                     </td>
                     {/* 周次 */}
-                    <td className="px-3 py-2 text-center text-gray-500 border-r border-slate-200">
+                    <td className="px-3 py-2 text-center text-stone-500 border-r border-[#e4dcd1]">
                       {row.week || "-"}
                     </td>
                     {/* 理论学时 */}
-                    <td className="px-3 py-2 text-center text-gray-500 border-r border-slate-200">
+                    <td className="px-3 py-2 text-center text-stone-500 border-r border-[#e4dcd1]">
                       {row.theory_hours ?? "-"}
                     </td>
                     {/* 实践学时 */}
-                      <td className="px-3 py-2 text-center text-gray-500">
+                      <td className="px-3 py-2 text-center text-stone-500">
                         {row.practice_hours ?? "-"}
                       </td>
                     </tr>

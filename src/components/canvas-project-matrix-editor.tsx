@@ -9,6 +9,7 @@ import { useState, useCallback, useMemo, useEffect } from "react"
 import { Button } from "@/shared/components/ui/button"
 import { Loader2, Plus, Star, X, Settings, Trash2 } from "lucide-react"
 import { SupportLabel } from "@/shared/components/support-label"
+import { KSA_WARM_THEME, SUPPORT_WARM_THEME } from "@/components/flow/utils/types"
 import type {
   ProjectMatrixData,
   ProjectMatrixRow,
@@ -115,8 +116,8 @@ function KsaTag({
         <span
           className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-xs font-medium cursor-pointer transition-transform duration-150 ease-out origin-center hover:scale-[1.2] ${
             isStrong
-              ? "bg-orange-100 border border-orange-300 text-orange-700 hover:bg-orange-200"
-              : "bg-green-100 border border-green-300 text-green-700 hover:bg-green-200"
+              ? SUPPORT_WARM_THEME.strong.chip
+              : SUPPORT_WARM_THEME.weak.chip
           }`}
           onClick={onToggleLevel}
         >
@@ -135,7 +136,7 @@ function KsaTag({
         </span>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-[300px]">
-        <div className={`flex items-center gap-1.5 ${isStrong ? "text-orange-700" : "text-green-700"}`}>
+        <div className={`flex items-center gap-1.5 ${isStrong ? SUPPORT_WARM_THEME.strong.text : SUPPORT_WARM_THEME.weak.text}`}>
           <Star className={`w-3 h-3 flex-shrink-0 ${isStrong ? "fill-current" : ""}`} />
           <span className="min-w-0 leading-relaxed">{tooltipContent}</span>
         </div>
@@ -617,8 +618,8 @@ function KsaSelectionDialog({
                         onClick={() => handleToggleSupport(ksa.id, "strong")}
                         className={`px-2 py-0.5 text-xs rounded border transition-all whitespace-nowrap ${
                           support === "strong"
-                            ? "border-orange-300 bg-orange-100 text-orange-700 font-medium"
-                            : "border-gray-200 bg-gray-50 text-gray-400 hover:bg-gray-100"
+                            ? SUPPORT_WARM_THEME.strong.activeSoft
+                            : SUPPORT_WARM_THEME.inactive
                         }`}
                         title="强支撑"
                       >
@@ -628,8 +629,8 @@ function KsaSelectionDialog({
                         onClick={() => handleToggleSupport(ksa.id, "weak")}
                         className={`px-2 py-0.5 text-xs rounded border transition-all whitespace-nowrap ${
                           support === "weak"
-                            ? "border-green-300 bg-green-100 text-green-700 font-medium"
-                            : "border-gray-200 bg-gray-50 text-gray-400 hover:bg-gray-100"
+                            ? SUPPORT_WARM_THEME.weak.activeSoft
+                            : SUPPORT_WARM_THEME.inactive
                         }`}
                         title="弱支撑"
                       >
@@ -674,9 +675,9 @@ function KsaSelectionDialog({
                 groupedKsaItems.K,
                 searchK,
                 setSearchK,
-                "text-amber-700",
-                "bg-amber-100",
-                "border-amber-200"
+                KSA_WARM_THEME.K.text,
+                KSA_WARM_THEME.K.headerBg,
+                KSA_WARM_THEME.K.border
               )}
               {renderKsaColumn(
                 "S",
@@ -684,9 +685,9 @@ function KsaSelectionDialog({
                 groupedKsaItems.S,
                 searchS,
                 setSearchS,
-                "text-cyan-700",
-                "bg-cyan-100",
-                "border-cyan-200"
+                KSA_WARM_THEME.S.text,
+                KSA_WARM_THEME.S.headerBg,
+                KSA_WARM_THEME.S.border
               )}
               {renderKsaColumn(
                 "A",
@@ -694,9 +695,9 @@ function KsaSelectionDialog({
                 groupedKsaItems.A,
                 searchA,
                 setSearchA,
-                "text-rose-700",
-                "bg-rose-100",
-                "border-rose-200"
+                KSA_WARM_THEME.A.text,
+                KSA_WARM_THEME.A.headerBg,
+                KSA_WARM_THEME.A.border
               )}
             </div>
           </div>
@@ -993,12 +994,12 @@ export function CanvasProjectMatrixEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 标题栏 */}
-      <div className="px-6 py-4 flex-shrink-0 bg-teal-50 border-b border-teal-100">
-        <h3 className="text-lg font-medium text-teal-700">
+      <div className="px-6 py-4 flex-shrink-0 bg-[#f5eee6] border-b border-[#dfd1c1]">
+        <h3 className="text-lg font-medium text-[#57422c]">
           第{localMatrixData.chapter_index}章 项目矩阵 -{" "}
           {localMatrixData.chapter_name}
         </h3>
-        <p className="text-sm text-teal-600 mt-1">
+        <p className="text-sm text-[#755c43] mt-1">
           点击单元格中的加号添加KSA支撑，点击标签切换支撑强度，可直接编辑文本字段
         </p>
       </div>
@@ -1028,49 +1029,49 @@ export function CanvasProjectMatrixEditor({
               <col style={{ width: getColumnWidthPercent(scheduleColumnWidth) }} />
               <col style={{ width: getColumnWidthPercent(scheduleColumnWidth) }} />
             </colgroup>
-            <thead className="bg-gray-100">
+            <thead className="bg-[#f6f3ed]">
               <tr>
                 {/* 课点列 */}
-                <th className="sticky top-0 z-20 px-3 py-3 text-left font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-left font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   课点
                 </th>
                 {/* 动态任务目标列 */}
                 {taskObjectives.map((obj) => (
                   <th
                     key={obj.id}
-                    className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100"
+                    className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-stone-600 border border-[#e4dcd1] bg-[#f6f3ed]"
                   >
-                    <div className="text-teal-600 text-xs leading-tight line-clamp-2">
+                    <div className="text-[#6b533b] text-xs leading-tight line-clamp-2">
                       {obj.description}
                     </div>
                   </th>
                 ))}
                 {/* 固定列 */}
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   学法
                 </th>
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   教法
                 </th>
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   学习产出
                 </th>
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   周次
                 </th>
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   理论
                 </th>
-                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-gray-600 border border-gray-200 bg-gray-100">
+                <th className="sticky top-0 z-20 px-3 py-3 text-center font-medium text-[#57422c] border border-[#e4dcd1] bg-[#f6f3ed]">
                   实践
                 </th>
               </tr>
             </thead>
             <tbody>
               {localMatrixData.rows.map((row) => (
-                <tr key={row.course_point_id} className="hover:bg-gray-50">
+                <tr key={row.course_point_id} className="hover:bg-[#f8f5ef]">
                   {/* 课点名称 */}
-                  <td className="px-3 py-3 text-gray-700 border border-gray-200 bg-white font-medium">
+                  <td className="px-3 py-3 text-stone-700 border border-[#e4dcd1] bg-[#fffdfa] font-medium">
                     <SupportLabel
                       title={row.course_point_name}
                       desc={row.course_point_description}
@@ -1085,7 +1086,7 @@ export function CanvasProjectMatrixEditor({
                     return (
                       <td
                         key={obj.id}
-                        className="px-2 py-2 border border-gray-200 bg-white align-middle"
+                        className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa] align-middle"
                       >
                         <div className="flex flex-wrap gap-1.5 justify-center items-center">
                           {ksaItems.map((ksa) => (
@@ -1113,17 +1114,17 @@ export function CanvasProjectMatrixEditor({
                             onClick={() =>
                               handleOpenSelection(row.course_point_id, obj.id)
                             }
-                            className="w-6 h-6 flex-shrink-0 rounded-full border-2 border-dashed border-teal-300 hover:border-teal-500 hover:bg-teal-50 flex items-center justify-center transition-all group"
+                            className="w-6 h-6 flex-shrink-0 rounded-full border-2 border-dashed border-[#cbb8a3] hover:border-[#8c7258] hover:bg-[#f5eee6] flex items-center justify-center transition-all group"
                             title="添加KSA"
                           >
-                            <Plus className="w-3 h-3 text-teal-400 group-hover:text-teal-600" />
+                            <Plus className="w-3 h-3 text-[#9a8168] group-hover:text-[#57422c]" />
                           </button>
                         </div>
                       </td>
                     )
                   })}
                   {/* 学法 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white align-top">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa] align-top">
                     <ExpandableTextarea
                       value={
                         typeof row.learning_method === "string"
@@ -1143,7 +1144,7 @@ export function CanvasProjectMatrixEditor({
                     />
                   </td>
                   {/* 教法 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white align-top">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa] align-top">
                     <ExpandableTextarea
                       value={
                         typeof row.teaching_method === "string"
@@ -1163,7 +1164,7 @@ export function CanvasProjectMatrixEditor({
                     />
                   </td>
                   {/* 学习产出 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white align-top">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa] align-top">
                     <ExpandableTextarea
                       value={
                         typeof row.learning_output === "string"
@@ -1183,7 +1184,7 @@ export function CanvasProjectMatrixEditor({
                     />
                   </td>
                   {/* 周次 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa]">
                     <input
                       type="number"
                       value={typeof row.week === "number" ? row.week : ""}
@@ -1193,12 +1194,12 @@ export function CanvasProjectMatrixEditor({
                           e.target.value
                         )
                       }
-                      className="w-full px-1 py-1 text-xs border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-teal-500/50 text-center"
+                      className="w-full px-1 py-1 text-xs border border-[#dfd7cb] rounded bg-[#fffdfa] focus:outline-none focus:ring-1 focus:ring-[#8c7258]/40 text-center"
                       placeholder="周"
                     />
                   </td>
                   {/* 理论学时 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa]">
                     <input
                       type="number"
                       min={0}
@@ -1215,12 +1216,12 @@ export function CanvasProjectMatrixEditor({
                           e.target.value
                         )
                       }
-                      className="w-full px-1 py-1 text-xs border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-teal-500/50 text-center"
+                      className="w-full px-1 py-1 text-xs border border-[#dfd7cb] rounded bg-[#fffdfa] focus:outline-none focus:ring-1 focus:ring-[#8c7258]/40 text-center"
                       placeholder="学时"
                     />
                   </td>
                   {/* 实践学时 */}
-                  <td className="px-2 py-2 border border-gray-200 bg-white">
+                  <td className="px-2 py-2 border border-[#e4dcd1] bg-[#fffdfa]">
                     <input
                       type="number"
                       min={0}
@@ -1237,14 +1238,14 @@ export function CanvasProjectMatrixEditor({
                           e.target.value
                         )
                       }
-                      className="w-full px-1 py-1 text-xs border border-gray-200 rounded bg-white focus:outline-none focus:ring-1 focus:ring-teal-500/50 text-center"
+                      className="w-full px-1 py-1 text-xs border border-[#dfd7cb] rounded bg-[#fffdfa] focus:outline-none focus:ring-1 focus:ring-[#8c7258]/40 text-center"
                       placeholder="学时"
                     />
                   </td>
                 </tr>
               ))}
-              <tr className="bg-teal-50/60 font-medium">
-                <td className="px-3 py-4 text-left align-top text-gray-700 border border-gray-200 bg-teal-50">
+              <tr className="bg-[#f6f1ea]/70 font-medium">
+                <td className="px-3 py-4 text-left align-top text-[#57422c] border border-[#e4dcd1] bg-[#f6f1ea]">
                   <span>教学目标的学习产出</span>
                   <br />
                   <span>及测量评价标准</span>
@@ -1256,7 +1257,7 @@ export function CanvasProjectMatrixEditor({
                     <td
                       key={`task-objective-product-${objective?.id || goalIndex}`}
                       colSpan={column.span}
-                      className="px-3 py-4 text-left align-top text-gray-700 border border-gray-200 bg-teal-50/60"
+                      className="px-3 py-4 text-left align-top text-stone-700 border border-[#e4dcd1] bg-[#f6f1ea]/70"
                     >
                       <div className="whitespace-normal break-words leading-relaxed [overflow-wrap:anywhere]">
                         {column.text}
@@ -1266,7 +1267,7 @@ export function CanvasProjectMatrixEditor({
                           <button
                             type="button"
                             onClick={() => replaceObjectiveProducts(unmergeGoal(taskObjectives.map((item) => item.product || ""), goalIndex))}
-                            className="rounded border border-teal-200 px-2 py-1 text-xs text-teal-700 hover:bg-teal-100"
+                            className="rounded border border-[#d5c5b3] px-2 py-1 text-xs text-[#57422c] hover:bg-[#ece2d5]"
                           >
                             拆分
                           </button>
@@ -1275,12 +1276,12 @@ export function CanvasProjectMatrixEditor({
                     </td>
                   )
                 })}
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
-                <td className="px-3 py-4 border border-gray-200 bg-teal-50/60" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
+                <td className="px-3 py-4 border border-[#e4dcd1] bg-[#f6f1ea]/70" />
               </tr>
             </tbody>
           </table>

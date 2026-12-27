@@ -74,17 +74,17 @@ export const BaseFlowNode = memo(function BaseFlowNode({
   icon,
   title,
   headerActions,
-  headerColorClass = "bg-gray-100",
-  borderColorClass = "border-gray-200",
-  bgColorClass = "bg-white",
-  textColorClass = "text-gray-700",
+  headerColorClass = "bg-[#f2ede4]",
+  borderColorClass = "border-[#ddd5c8]",
+  bgColorClass = "bg-[#fffdfa]",
+  textColorClass = "text-stone-700",
   children,
   width = 280,
   showTargetHandle = false,
   showSourceHandle = false,
   showLeftHandle = false,
   showRightHandle = true,
-  handleColorClass = "!bg-gray-500",
+  handleColorClass = "!bg-[#a89f91]",
   onDelete,
   onEdit,
   onRefresh,
@@ -141,7 +141,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
         group relative rounded-lg border shadow-sm
         canvas-node-base
         ${borderColorClass} ${bgColorClass}
-        ${selected ? "canvas-node-selected ring-2 ring-primary" : ""}
+        ${selected ? "canvas-node-selected ring-2 ring-[#b86339]/45" : ""}
         ${highlighted ? "canvas-node-highlighted" : ""}
       `}
       style={{ width }}
@@ -162,7 +162,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
           id="top"
           type="target"
           position={Position.Top}
-          className="!w-3 !h-3 !bg-gray-400 !border-2 !border-white"
+          className="!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa]"
         />
       )}
 
@@ -187,7 +187,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
                 onClick={handleEdit}
                 className="p-1 rounded hover:bg-black/10 canvas-action-btn"
               >
-                <Pencil className="h-3.5 w-3.5 text-gray-500" />
+                <Pencil className="h-3.5 w-3.5 text-stone-500" />
               </button>
             </TooltipTrigger>
             <TooltipContent>修改</TooltipContent>
@@ -206,9 +206,9 @@ export const BaseFlowNode = memo(function BaseFlowNode({
                 }`}
               >
                 {isRefreshing ? (
-                  <Loader2 className="h-3.5 w-3.5 text-gray-500 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 text-stone-500 animate-spin" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-gray-500" />
+                  <RefreshCw className="h-3.5 w-3.5 text-stone-500" />
                 )}
               </button>
             </TooltipTrigger>
@@ -220,14 +220,14 @@ export const BaseFlowNode = memo(function BaseFlowNode({
                 type="button"
                 title="删除"
                 onClick={(e) => e.stopPropagation()}
-                className="p-1 rounded hover:bg-red-100 canvas-action-btn"
+                className="p-1 rounded hover:bg-[#fbeae8] canvas-action-btn"
               >
-                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                <Trash2 className="h-3.5 w-3.5 text-[#b84a3e]" />
               </button>
             </PopoverTrigger>
             <PopoverContent side="right" align="center" className="w-auto p-3">
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-gray-700">请确认删除</p>
+                <p className="text-sm text-stone-700">请确认删除</p>
                 <div className="flex gap-2 justify-end">
                   <Button
                     variant="outline"

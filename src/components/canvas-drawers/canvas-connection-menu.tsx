@@ -384,7 +384,7 @@ export const CanvasConnectionMenu = memo(function CanvasConnectionMenu({
             disabled={hasCourseInfo}
             title={hasCourseInfo ? "画布中已存在课程信息卡片" : ""}
           >
-            <BookOpen className={`h-4 w-4 transition-colors ${hasCourseInfo ? "text-sky-300" : "text-sky-500 group-hover:text-accent-foreground"}`} />
+            <BookOpen className={`h-4 w-4 transition-colors ${hasCourseInfo ? "text-[#b6cdc9]" : "text-[#5a857e] group-hover:text-accent-foreground"}`} />
             <span>+ 课程设计</span>
           </button>
         </>
@@ -404,7 +404,7 @@ export const CanvasConnectionMenu = memo(function CanvasConnectionMenu({
                   disabled={isCourseReportDisabled}
                   title={isCourseReportDisabled ? "" : courseReportTitle}
                 >
-                  <FileText className={`h-4 w-4 transition-colors ${isCourseReportDisabled ? "text-rose-300" : "text-rose-500 group-hover:text-accent-foreground"}`} />
+                  <FileText className={`h-4 w-4 transition-colors ${isCourseReportDisabled ? "text-[#dbb3ba]" : "text-[#ad5866] group-hover:text-accent-foreground"}`} />
                   <span>+ 开课说明</span>
                 </button>
               </span>
@@ -453,7 +453,7 @@ export const CanvasConnectionMenu = memo(function CanvasConnectionMenu({
             className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground canvas-menu-item"
             onClick={() => onMenuSelect("projectMatrix")}
           >
-            <Table className="h-4 w-4 text-slate-500 group-hover:text-accent-foreground transition-colors" />
+            <Table className="h-4 w-4 text-[#8c7258] group-hover:text-accent-foreground transition-colors" />
             <span>+ 项目矩阵</span>
           </button>
         </>
@@ -527,14 +527,14 @@ export const CanvasConnectionMenu = memo(function CanvasConnectionMenu({
             disabled={hasCourseMatrix}
             title={hasCourseMatrix ? "画布中已存在课程矩阵" : ""}
           >
-            <Grid3X3 className={`h-4 w-4 transition-colors ${hasCourseMatrix ? "text-indigo-300" : "text-indigo-500 group-hover:text-accent-foreground"}`} />
+            <Grid3X3 className={`h-4 w-4 transition-colors ${hasCourseMatrix ? "text-[#bcc3ce]" : "text-[#657488] group-hover:text-accent-foreground"}`} />
             <span>+ 课程矩阵</span>
           </button>
           <button
             className="group flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground canvas-menu-item"
             onClick={() => onMenuSelect("projectMatrix")}
           >
-            <Table className="h-4 w-4 text-slate-500 group-hover:text-accent-foreground transition-colors" />
+            <Table className="h-4 w-4 text-[#8c7258] group-hover:text-accent-foreground transition-colors" />
             <span>+ 项目矩阵</span>
           </button>
         </>
@@ -551,7 +551,7 @@ export const CanvasConnectionMenu = memo(function CanvasConnectionMenu({
             disabled={!canCreateCourseMatrix}
             title={!canCreateCourseMatrix ? (hasCourseMatrix ? "画布中已存在课程矩阵" : "需要教学目标、章节列表、课点列表三个面板都存在且不为空") : ""}
           >
-            <Grid3X3 className={`h-4 w-4 transition-colors ${canCreateCourseMatrix ? "text-indigo-500 group-hover:text-accent-foreground" : "text-indigo-300"}`} />
+            <Grid3X3 className={`h-4 w-4 transition-colors ${canCreateCourseMatrix ? "text-[#657488] group-hover:text-accent-foreground" : "text-[#bcc3ce]"}`} />
             <span>+ 课程矩阵</span>
           </button>
         </>

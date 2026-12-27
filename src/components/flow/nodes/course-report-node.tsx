@@ -78,10 +78,10 @@ export const CourseReportNode = memo(function CourseReportNode(
       isRefreshing={data.isRefreshing}
       icon={<FileText className="h-4 w-4" />}
       title={data.name || "开课说明"}
-      headerColorClass="bg-rose-100"
-      borderColorClass="border-rose-200"
-      textColorClass="text-rose-700"
-      handleColorClass="!bg-rose-500"
+      headerColorClass="bg-[#f7dfe3]"
+      borderColorClass="border-[#e0b7be]"
+      textColorClass="text-[#782c39]"
+      handleColorClass="!bg-[#ad5866]"
       width={480}
       showLeftHandle={true}
       showRightHandle={false}
@@ -92,22 +92,22 @@ export const CourseReportNode = memo(function CourseReportNode(
       <div className="space-y-2 text-sm">
         {/* 用户标签 */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="px-2 py-0.5 text-xs rounded border bg-primary/10 text-primary border-primary/20">
+          <span className="px-2 py-0.5 text-xs rounded border bg-[#faecee] text-[#782c39] border-[#e5c5cb]">
             {userName}
           </span>
           {data.createdAt && (
-            <span className="text-gray-400 text-xs">
+            <span className="text-stone-400 text-xs">
               创建于 {data.createdAt}
             </span>
           )}
         </div>
 
         {/* 查看开课说明链接 */}
-        <p className="text-gray-500 text-lg text-center">
+        <p className="text-stone-500 text-lg text-center">
           <button
             type="button"
             onClick={handleEdit}
-            className="text-primary hover:text-primary/80 hover:underline cursor-pointer text-lg"
+            className="text-[#8f3947] hover:text-[#782c39] hover:underline cursor-pointer text-lg"
           >
             点击查看
           </button>

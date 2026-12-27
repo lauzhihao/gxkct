@@ -707,7 +707,7 @@ export function CanvasCoursePointEditor({
                           className="w-4 h-4 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         />
                       </td>
-                      <td className="px-4 py-3 text-center text-sm font-medium text-green-600 w-28">
+                      <td className="px-4 py-3 text-center text-sm font-medium text-[#4a6129] w-28">
                         <div className="flex items-center justify-center gap-1">
                           <button
                             type="button"
@@ -718,10 +718,10 @@ export function CanvasCoursePointEditor({
                             className={cn(
                               "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border",
                               draggedItemId === coursePoint.id
-                                ? "cursor-grabbing border-primary bg-primary text-primary-foreground"
+                                ? "cursor-grabbing border-[#5c7344] bg-[#5c7344] text-white"
                                 : canReorder
-                                  ? "cursor-grab border-primary/20 bg-primary/10 text-primary"
-                                  : "cursor-not-allowed border-primary/10 bg-primary/5 text-primary/50",
+                                  ? "cursor-grab border-[#c5d1b2] bg-[#eef2e6] text-[#3f5422]"
+                                  : "cursor-not-allowed border-[#dce3ce] bg-[#f4f6ee] text-[#7c8e67]",
                             )}
                             aria-label={`拖动调整第 ${index + 1} 行课点顺序`}
                             title={reorderTitle ?? (canReorder ? "拖动调整顺序" : "当前无法拖动排序")}

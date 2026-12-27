@@ -96,45 +96,45 @@ export const CourseMatrixNode = memo(function CourseMatrixNode({
       onEdit={handleEdit}
       icon={<Table className="h-6 w-6" />}
       title={nodeData.course_name ? `课程矩阵 - ${nodeData.course_name}` : "课程矩阵"}
-      headerColorClass="bg-indigo-100"
-      borderColorClass="border-indigo-200"
-      textColorClass="text-indigo-700"
-      handleColorClass="!bg-indigo-500"
+      headerColorClass="bg-[#e6e9ef]"
+      borderColorClass="border-[#c5ccd8]"
+      textColorClass="text-[#384659]"
+      handleColorClass="!bg-[#657488]"
       showLeftHandle={true}
       width={1040}
     >
       <div>
         {/* 矩阵表格 */}
         {nodeData.rows && nodeData.rows.length > 0 && (
-          <div className="max-h-[480px] overflow-auto rounded border border-indigo-100" data-scrollable>
+          <div className="max-h-[480px] overflow-auto rounded border border-[#dfe3eb]" data-scrollable>
             <table className="w-full table-fixed text-base">
-              <thead className="bg-indigo-50 sticky top-0">
+              <thead className="bg-[#f3f4f7] sticky top-0">
                 <tr>
-                  <th className="px-4 py-3 text-left text-indigo-600 font-medium w-[220px] min-w-[220px]">章节 / 项目</th>
+                  <th className="px-4 py-3 text-left text-[#384659] font-medium w-[220px] min-w-[220px]">章节 / 项目</th>
                   {nodeData.objectives?.slice(0, 4).map((obj: { id: string; index: number; content: string }) => (
-                    <th key={obj.id} className="px-4 py-3 text-center text-indigo-600 font-medium w-[200px] min-w-[200px]">
+                    <th key={obj.id} className="px-4 py-3 text-center text-[#384659] font-medium w-[200px] min-w-[200px]">
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <span className="inline-block whitespace-nowrap cursor-help border-b border-dashed border-indigo-300 hover:border-indigo-500 transition-colors">
+                          <span className="inline-block whitespace-nowrap cursor-help border-b border-dashed border-[#a5b0c0] hover:border-[#657488] transition-colors">
                             教学目标{obj.index}
                           </span>
                         </TooltipTrigger>
                         <TooltipContent side="top" className="max-w-xs">
-                          <p className="font-medium text-indigo-600 mb-1">教学目标 {obj.index}</p>
-                          <p className="text-gray-600">{obj.content}</p>
+                          <p className="font-medium text-[#384659] mb-1">教学目标 {obj.index}</p>
+                          <p className="text-stone-600">{obj.content}</p>
                         </TooltipContent>
                       </Tooltip>
                     </th>
                   ))}
                   {objectiveCount > 4 && (
-                    <th className="px-4 py-3 text-center text-indigo-400">...</th>
+                    <th className="px-4 py-3 text-center text-[#788699]">...</th>
                   )}
                 </tr>
               </thead>
               <tbody>
                 {nodeData.rows.slice(0, 5).map((row: { chapter_id: string; chapter_name: string; supports?: Array<{ objective_id: string; course_points?: MatrixNodeCoursePoint[] }> }) => (
-                  <tr key={row.chapter_id} className="border-t border-indigo-50">
-                    <td className="px-4 py-3 text-gray-600 truncate w-[220px] min-w-[220px] max-w-[220px]">
+                  <tr key={row.chapter_id} className="border-t border-[#e8ebf0]">
+                    <td className="px-4 py-3 text-stone-700 truncate w-[220px] min-w-[220px] max-w-[220px]">
                       {row.chapter_name}
                     </td>
                     {nodeData.objectives?.slice(0, 4).map((obj: { id: string; index: number }) => {
@@ -179,7 +179,7 @@ export const CourseMatrixNode = memo(function CourseMatrixNode({
               </tbody>
             </table>
             {rowCount > 5 && (
-              <div className="px-4 py-3 text-base text-center text-indigo-400 bg-indigo-50">
+              <div className="px-4 py-3 text-base text-center text-[#556478] bg-[#f3f4f7]">
                 还有 {rowCount - 5} 个章节...
               </div>
             )}

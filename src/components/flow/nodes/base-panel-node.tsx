@@ -84,18 +84,18 @@ export const BasePanelNode = memo(function BasePanelNode({
   isRefreshing = false,
   icon,
   title,
-  headerColorClass = "bg-gray-100",
+  headerColorClass = "bg-[#f2ede4]",
   headerStyle,
-  borderColorClass = "border-gray-300",
-  bgColorClass = "bg-gray-50/50",
-  textColorClass = "text-gray-700",
+  borderColorClass = "border-[#d5ccc0]",
+  bgColorClass = "bg-[#faf7f2]/60",
+  textColorClass = "text-stone-700",
   width,
   height,
   showTargetHandle = false,
   showSourceHandle = false,
   showLeftHandle = false,
   showRightHandle = true,
-  handleColorClass = "!bg-gray-500",
+  handleColorClass = "!bg-[#a89f91]",
   showRightExpandHandle = false,
   rightExpandColorClass,
   childCount,
@@ -161,7 +161,7 @@ export const BasePanelNode = memo(function BasePanelNode({
         canvas-node-base
         ${selected ? "border-solid" : "border-dashed"}
         ${borderColorClass} ${bgColorClass}
-        ${selected ? "canvas-node-selected ring-2 ring-primary" : ""}
+        ${selected ? "canvas-node-selected ring-2 ring-[#b86339]/45" : ""}
       `}
       style={{
         width: width || "100%",
@@ -187,7 +187,7 @@ export const BasePanelNode = memo(function BasePanelNode({
           type="target"
           position={Position.Top}
           isConnectableStart={false}
-          className="!w-3 !h-3 !bg-gray-400 !border-2 !border-white"
+          className="!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa]"
         />
       )}
 
@@ -213,7 +213,7 @@ export const BasePanelNode = memo(function BasePanelNode({
                 onClick={handleEdit}
                 className="p-1 rounded hover:bg-black/10 canvas-action-btn"
               >
-                <Pencil className="h-3.5 w-3.5 text-gray-500" />
+                <Pencil className="h-3.5 w-3.5 text-stone-500" />
               </button>
             </TooltipTrigger>
             <TooltipContent>修改</TooltipContent>
@@ -231,9 +231,9 @@ export const BasePanelNode = memo(function BasePanelNode({
                 }`}
               >
                 {isRefreshing ? (
-                  <Loader2 className="h-3.5 w-3.5 text-gray-500 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 text-stone-500 animate-spin" />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5 text-gray-500" />
+                  <RefreshCw className="h-3.5 w-3.5 text-stone-500" />
                 )}
               </button>
             </TooltipTrigger>
@@ -245,14 +245,14 @@ export const BasePanelNode = memo(function BasePanelNode({
                 type="button"
                 title="删除"
                 onClick={(e) => e.stopPropagation()}
-                className="p-1 rounded hover:bg-red-100 canvas-action-btn"
+                className="p-1 rounded hover:bg-[#fbeae8] canvas-action-btn"
               >
-                <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                <Trash2 className="h-3.5 w-3.5 text-[#b84a3e]" />
               </button>
             </PopoverTrigger>
             <PopoverContent side="right" align="center" className="w-auto p-3">
               <div className="flex flex-col gap-3">
-                <p className="text-sm text-gray-700">请确认删除</p>
+                <p className="text-sm text-stone-700">请确认删除</p>
                 <div className="flex gap-2 justify-end">
                   <Button
                     variant="outline"
@@ -311,7 +311,7 @@ export const BasePanelNode = memo(function BasePanelNode({
               <TooltipContent>点击添加</TooltipContent>
             </Tooltip>
             {emptyStateDescription ? (
-              <p className="text-xs leading-5 text-gray-500">{emptyStateDescription}</p>
+              <p className="text-xs leading-5 text-stone-500">{emptyStateDescription}</p>
             ) : null}
           </div>
         </div>
@@ -324,7 +324,7 @@ export const BasePanelNode = memo(function BasePanelNode({
           type="source"
           position={Position.Bottom}
           isConnectableStart={!isSourceHandleDisabled}
-          className={`!w-3 !h-3 !bg-gray-400 !border-2 !border-white ${disabledSourceHandleClass}`}
+          className={`!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa] ${disabledSourceHandleClass}`}
         />
       )}
 
@@ -372,7 +372,7 @@ export const BasePanelNode = memo(function BasePanelNode({
             !w-6 !h-6 !border-2 !border-white !shadow-md
             ${isSourceHandleDisabled ? "" : "hover:!shadow-lg"} !transition-all
             ${isSourceHandleDisabled ? "!cursor-not-allowed" : "!cursor-pointer"}
-            ${rightExpandColorClass || '!bg-gray-500'} ${disabledSourceHandleClass}
+            ${rightExpandColorClass || '!bg-[#a89f91]'} ${disabledSourceHandleClass}
           `}
         >
           <Plus className="w-3.5 h-3.5 text-white absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
