@@ -6,13 +6,12 @@
  * 渲染单条聊天消息，支持助理消息和用户消息两种类型
  */
 
-import ReactMarkdown from "react-markdown"
-import remarkGfm from "remark-gfm"
 import Image from "next/image"
 import { ChevronDown, ChevronUp, FileText, LayoutGrid, MousePointerClick } from "lucide-react"
 import type { ChatMessage, LinkedElementInfo, QueryResultPayload } from "@/types/ai-assistant"
 import { formatRelativeTime } from "@/shared/utils/date-utils"
 import { QueryResultCard } from "./query-result-card"
+import { StreamingMarkdown } from "./streaming-markdown"
 
 /**
  * 聊天消息项 Props
@@ -251,31 +250,11 @@ function AssistantMessage({
         </div>
       ) : (
         <div className="border-t border-dashed border-border/60 pt-3 text-sm leading-relaxed prose-ai min-w-0 overflow-hidden">
-          {/* [MOD] 流式输出时跳过 Markdown 解析，使用纯文本渲染以降低 CPU 开销 */}
-          {isStreaming ? (
-            <div className="whitespace-pre-wrap">
-              {contentToRender}
-              {streamingText ? <span className="ai-streaming-caret" aria-hidden="true" /> : null}
-            </div>
-          ) : (
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                table: ({ children, ...props }) => (
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-label="数据表格"
-                    className="prose-ai-table-wrap focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-                  >
-                    <table {...props}>{children}</table>
-                  </div>
-                ),
-              }}
-            >
-              {contentToRender}
-            </ReactMarkdown>
-          )}
+          <StreamingMarkdown
+            messageId={message.id}
+            content={contentToRender}
+            isStreaming={isStreaming}
+          />
         </div>
       )}
     </div>

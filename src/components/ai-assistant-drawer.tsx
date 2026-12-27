@@ -1,9 +1,9 @@
 "use client"
 
 import "./ai-assistant.css"
-import { useState, useEffect, useRef, useCallback, useMemo } from "react"
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react"
 import Image from "next/image"
-import { Copy, Check, FileText, X, Maximize2, Minimize2, MessageSquare, Workflow } from "lucide-react"
+import { ArrowDown, Copy, Check, FileText, X, Maximize2, Minimize2, MessageSquare, Workflow } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/shared/components/ui/sheet"
 import {
@@ -85,6 +85,8 @@ import {
 import { ChatMessageItem } from "./ai-assistant/chat-message-item"
 import { ChatInputArea } from "./ai-assistant/chat-input-area"
 import { AiAssistantSidebar } from "./ai-assistant/ai-assistant-sidebar"
+import { useChunkedStreamingText } from "./ai-assistant/streaming-markdown"
+import { useChatAutoScroll } from "./ai-assistant/use-chat-auto-scroll"
 import {
   createConnectionMenuHandler,
   getChapterGenerationReadiness,
@@ -474,7 +476,13 @@ export function AiAssistantDrawer({
     setLayoutMode(mode)
     saveCanvasLayoutPreference(mode)
   }, [])
-  const [streamingText, setStreamingText] = useState("")
+  const {
+    streamingText,
+    pushStreamingText,
+    setStreamingTextImmediate,
+    resetStreamingText,
+    getLatestRawStreamingText,
+  } = useChunkedStreamingText()
   const [streamingThinking, setStreamingThinking] = useState("")
   const [streamingQueryResults, setStreamingQueryResults] = useState<QueryResultPayload[]>([])
   const [streamingMessageId, setStreamingMessageId] = useState<string | null>(null)
@@ -910,7 +918,7 @@ export function AiAssistantDrawer({
       setChatMessages(newMessages)
       setInputMessage("")
       setStreamingMessageId(null)
-      setStreamingText("")
+      resetStreamingText()
       setStreamingThinking("")
       setStreamingQueryResults([])
       setExpandedThinkingIds(new Set())
@@ -985,6 +993,7 @@ export function AiAssistantDrawer({
     resetCourseCanvasSaveMonitor,
     updateCanvasBuildProgressWithEta,
     enterCanvasMode,
+    resetStreamingText,
   ])
 
   // [MOD] 当抽屉关闭时，重置初始数据处理标记及临时布局展开态
@@ -1103,8 +1112,30 @@ export function AiAssistantDrawer({
     resetController: resetSSEController,
       } = useSSEStream({})
 
-  const scrollViewportRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const scrollBottomFabRef = useRef<HTMLButtonElement | null>(null)
+  const {
+    scrollViewportRef,
+    messagesContentRef,
+    showScrollToBottom,
+    pinAndScrollToBottom,
+  } = useChatAutoScroll({
+    open,
+    sessionId,
+    messageCount: chatMessages.length,
+    isStreaming: streamingMessageId !== null,
+    streamingText,
+  })
+
+  useLayoutEffect(() => {
+    if (
+      !showScrollToBottom &&
+      typeof document !== "undefined" &&
+      document.activeElement === scrollBottomFabRef.current
+    ) {
+      textareaRef.current?.focus({ preventScroll: true })
+    }
+  }, [showScrollToBottom])
 
   const getTimeGreeting = () => {
     const hour = new Date().getHours()
@@ -1151,7 +1182,7 @@ export function AiAssistantDrawer({
     setChatMessages(newMessages)
     setInputMessage("")
     setStreamingMessageId(null)
-    setStreamingText("")
+    resetStreamingText()
     setStreamingThinking("")
     setStreamingQueryResults([])
     setExpandedThinkingIds(new Set())
@@ -1171,7 +1202,7 @@ export function AiAssistantDrawer({
     clearAttachedFiles()
     saveSessionToStorage(newSessionId, newMessages)
     setSessions(listSessionsFromStorage(resolvedUserId))
-  }, [clearAttachedFiles, resolvedUserId])
+  }, [clearAttachedFiles, resolvedUserId, resetStreamingText])
 
   // 创建新会话：无损保留历史会话与画布本地缓存
   const handleNewSession = useCallback(() => {
@@ -1275,7 +1306,7 @@ export function AiAssistantDrawer({
     setElementLoadingStates(new Map())
     setExpandedThinkingIds(new Set())
     setStreamingMessageId(null)
-    setStreamingText("")
+    resetStreamingText()
     setStreamingThinking("")
     setStreamingQueryResults([])
     setInputMessage("")
@@ -1339,6 +1370,7 @@ export function AiAssistantDrawer({
     enterCanvasMode,
     loadCanvasData,
     updateCanvasBuildProgressWithEta,
+    resetStreamingText,
   ])
 
   const handleSelectSession = useCallback((targetId: string) => {
@@ -1466,94 +1498,6 @@ export function AiAssistantDrawer({
       streamingControllerRef.current?.abort()
     }
   }, [])
-
-  const prevMessageCountRef = useRef(chatMessages.length)
-  const wasOpenRef = useRef(false)
-
-  // [MOD] 非流式时的滚动效果：仅在新消息到达或抽屉打开时触发
-  useEffect(() => {
-    // 组件从关闭变为打开时，滚动到底部（仅当有历史消息时）
-    const justOpened = open && !wasOpenRef.current && chatMessages.length > 1
-    // 只在消息数量增加时滚动到底部
-    const hasNewMessage = chatMessages.length > prevMessageCountRef.current
-
-    let timerId: ReturnType<typeof setTimeout> | undefined
-    if (justOpened || hasNewMessage) {
-      // [FIX] 延迟执行滚动：
-      // - 打开抽屉时延迟 450ms 等待 Sheet 动画完成 + DOM 渲染
-      // - 新消息时延迟 50ms
-      // - 在 setTimeout 内部获取 ref，确保此时 DOM 已挂载
-      const delay = justOpened ? 450 : 50
-      timerId = setTimeout(() => {
-        const viewport = scrollViewportRef.current
-        if (viewport) {
-          viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
-        }
-      }, delay)
-    }
-
-    prevMessageCountRef.current = chatMessages.length
-    wasOpenRef.current = open
-
-    return () => {
-      if (timerId !== undefined) {
-        clearTimeout(timerId)
-      }
-    }
-  }, [open, chatMessages])
-
-  // 流式输出时的滚动效果
-  useEffect(() => {
-    if (!streamingMessageId) return
-
-    const viewport = scrollViewportRef.current
-    if (!viewport) return
-
-    // [MOD] ScrollArea Viewport 内部有一个 div 包装器，需要获取其 scrollHeight
-    const scrollToBottom = () => {
-      const innerContent = viewport.firstElementChild as HTMLElement | null
-      const scrollHeight = innerContent?.scrollHeight ?? viewport.scrollHeight
-      viewport.scrollTop = scrollHeight
-    }
-
-    scrollToBottom()
-
-    const intervalId = setInterval(scrollToBottom, 200)
-
-    return () => clearInterval(intervalId)
-  }, [streamingMessageId])
-
-  // 输入框展开/收起时平滑调整聊天区域滚动位置
-  // [MOD] 移除 streamingText 依赖，流式输出时的滚动由上方的 interval effect 处理
-  const prevInputExpandedRef = useRef(isInputExpanded)
-  useEffect(() => {
-    const viewport = scrollViewportRef.current
-    if (!viewport) return
-
-    const wasExpanded = prevInputExpandedRef.current
-    const isNowExpanded = isInputExpanded
-
-    if (!wasExpanded && isNowExpanded) {
-      // 流式生成时不滚动，由流式滚动 effect 处理
-      if (streamingMessageId !== null) {
-        prevInputExpandedRef.current = isInputExpanded
-        return
-      }
-      const distanceFromBottom =
-        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight
-      if (distanceFromBottom < 120) {
-        // 使用 requestAnimationFrame 确保在 DOM 更新后执行滚动
-        requestAnimationFrame(() => {
-          // 再延迟一帧确保高度变化完成
-          requestAnimationFrame(() => {
-            viewport.scrollTo({ top: viewport.scrollHeight, behavior: 'smooth' })
-          })
-        })
-      }
-    }
-
-    prevInputExpandedRef.current = isInputExpanded
-  }, [isInputExpanded, streamingMessageId])
 
   // 文件上传状态
   const [isUploadingFile, setIsUploadingFile] = useState(false)
@@ -1745,8 +1689,9 @@ export function AiAssistantDrawer({
 
     // 更新消息列表
     setChatMessages((prev) => [...prev, userMessage, assistantPlaceholder])
+    pinAndScrollToBottom("auto")
     setStreamingMessageId(aiMessageId)
-    setStreamingText("")
+    resetStreamingText()
     setStreamingThinking("")
     setStreamingQueryResults([])
     setExpandedThinkingIds((prev) => {
@@ -1849,7 +1794,7 @@ export function AiAssistantDrawer({
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
-        setStreamingText('')
+        resetStreamingText()
         setIsRegenerating(false)
         clearLinkedElementLoading()
         console.error(`[${config.logPrefix}] 失败: 画布上传失败`)
@@ -1878,7 +1823,7 @@ export function AiAssistantDrawer({
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
-        setStreamingText('')
+        resetStreamingText()
         setIsRegenerating(false)
         clearLinkedElementLoading()
         console.error(`[${config.logPrefix}] 失败: HTTP ${response.status}`)
@@ -1917,13 +1862,13 @@ export function AiAssistantDrawer({
           sseErrorMessage = appendSSEErrorMessage(sseErrorMessages, error)
           // 将错误信息显示在聊天区域
           markStreamingContentStarted()
-          setStreamingText(sseErrorMessage)
+          setStreamingTextImmediate(sseErrorMessage)
         },
         onWarningEvent: (warning) => {
           sseWarningMessage = warning.message || sseWarningMessage
           if (sseWarningMessage) {
             markStreamingContentStarted()
-            setStreamingText(sseWarningMessage)
+            setStreamingTextImmediate(sseWarningMessage)
           }
         },
         onGenerationSummary: (summary) => {
@@ -1955,7 +1900,7 @@ export function AiAssistantDrawer({
           if (content.trim()) {
             markStreamingContentStarted()
           }
-          setStreamingText(content)
+          pushStreamingText(content)
         },
         onAbort: () => {
           console.log(`[${config.logPrefix}] 流式请求已被用户中止`)
@@ -1978,7 +1923,7 @@ export function AiAssistantDrawer({
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
-      setStreamingText('')
+      resetStreamingText()
       setStreamingQueryResults([])
       setIsRegenerating(false)
 
@@ -2003,7 +1948,7 @@ export function AiAssistantDrawer({
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
-        setStreamingText('')
+        resetStreamingText()
         setStreamingQueryResults([])
         setIsRegenerating(false)
         setIsPreContentIndicatorVisible(false)
@@ -2026,7 +1971,7 @@ export function AiAssistantDrawer({
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
-      setStreamingText('')
+      resetStreamingText()
       setStreamingQueryResults([])
       setIsRegenerating(false)
       setIsPreContentIndicatorVisible(false)
@@ -2039,7 +1984,7 @@ export function AiAssistantDrawer({
 
       console.error(`[${config.logPrefix}] 失败:`, error)
     }
-  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, applySSECanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, rotateSessionOnForbidden])
+  }, [isRegenerating, streamingMessageId, isInitialized, sessionId, applySSECanvasEvent, processStream, resetSSEController, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, relayoutElements, rotateSessionOnForbidden, pinAndScrollToBottom, pushStreamingText, setStreamingTextImmediate, resetStreamingText])
 
   const restoreRegenerateTargetSelection = useCallback((targetId?: string | null) => {
     if (typeof targetId !== "string" || targetId.length === 0) {
@@ -2419,7 +2364,7 @@ export function AiAssistantDrawer({
 
     // 保存当前流式消息ID和已累积内容（在清除状态之前）
     const currentStreamingId = streamingMessageId
-    const accumulatedContent = streamingText
+    const accumulatedContent = getLatestRawStreamingText() || streamingText
     const accumulatedThinking = streamingThinking
     const stoppedQueryResults = streamingQueryResults
 
@@ -2448,7 +2393,7 @@ export function AiAssistantDrawer({
 
     // 清除所有loading状态
     setStreamingMessageId(null)
-    setStreamingText('')
+    resetStreamingText()
     setStreamingThinking('')
     setStreamingQueryResults([])
     setIsRegenerating(false)
@@ -2471,7 +2416,7 @@ export function AiAssistantDrawer({
     }
 
     console.log("[停止生成] 用户手动停止了生成")
-  }, [streamingMessageId, streamingText, streamingThinking, streamingQueryResults, sessionId])
+  }, [streamingMessageId, streamingText, streamingThinking, streamingQueryResults, sessionId, getLatestRawStreamingText, resetStreamingText])
 
   // 处理发送聊天消息
   const handleSendMessage = useCallback(async () => {
@@ -2563,11 +2508,12 @@ export function AiAssistantDrawer({
     )
 
     setChatMessages((prev) => [...prev, userMessage, assistantPlaceholder])
+    pinAndScrollToBottom("auto")
     setInputMessage("")
     clearAttachedFiles()
     textareaRef.current?.blur()
     setStreamingMessageId(aiMessageId)
-    setStreamingText("")
+    resetStreamingText()
     setStreamingThinking("")
     setStreamingQueryResults([])
     setExpandedThinkingIds((prev) => {
@@ -2677,7 +2623,7 @@ export function AiAssistantDrawer({
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
-        setStreamingText('')
+        resetStreamingText()
         clearLinkedElementLoading()
         console.error(`[聊天] 请求失败: HTTP ${response.status}`)
         return
@@ -2746,7 +2692,7 @@ export function AiAssistantDrawer({
           sseErrorMessage = appendSSEErrorMessage(sseErrorMessages, error)
           // 将错误信息显示在聊天区域
           markStreamingContentStarted()
-          setStreamingText(sseErrorMessage)
+          setStreamingTextImmediate(sseErrorMessage)
         },
         onWarningEvent: (warning) => {
           sseWarningMessage = warning.message || sseWarningMessage
@@ -2754,7 +2700,7 @@ export function AiAssistantDrawer({
             || isProjectMatrixFailureWarning(warning.message || "")
           if (sseWarningMessage) {
             markStreamingContentStarted()
-            setStreamingText(sseWarningMessage)
+            setStreamingTextImmediate(sseWarningMessage)
           }
         },
         onGenerationSummary: (summary) => {
@@ -2771,7 +2717,7 @@ export function AiAssistantDrawer({
           if (content.trim()) {
             markStreamingContentStarted()
           }
-          setStreamingText(content)
+          pushStreamingText(content)
         },
         onLegacyFormat: (legacy) => {
           // 旧格式响应中的 canvas_update 触发画布展开并自动收起侧边栏与聊天区域
@@ -2820,7 +2766,7 @@ export function AiAssistantDrawer({
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
-      setStreamingText('')
+      resetStreamingText()
       setStreamingQueryResults([])
       // [MOD] 清除本次 SSE 创建的元素 loading 状态
       clearLinkedElementLoading()
@@ -2835,7 +2781,7 @@ export function AiAssistantDrawer({
           streamingControllerRef.current = null
         }
         setStreamingMessageId(null)
-        setStreamingText('')
+        resetStreamingText()
         setStreamingQueryResults([])
         setIsPreContentIndicatorVisible(false)
         // [MOD] 中止时也清除 loading 状态
@@ -2856,7 +2802,7 @@ export function AiAssistantDrawer({
         streamingControllerRef.current = null
       }
       setStreamingMessageId(null)
-      setStreamingText('')
+      resetStreamingText()
       setStreamingQueryResults([])
       setIsPreContentIndicatorVisible(false)
       // [MOD] 错误时也清除 loading 状态
@@ -2866,7 +2812,7 @@ export function AiAssistantDrawer({
         relayoutElements()
       }
     }
-  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden, enterCanvasMode])
+  }, [inputMessage, isInitialized, sessionId, regenerateTag, attachedFiles, uploadFileToOss, applySSECanvasEvent, processStream, resetSSEController, handleFillCoursePoints, handleFillKsa, handleFillChapterPanel, handleFillObjectivePanel, handleFillCourseMatrix, handleFillProjectMatrix, handleFillCourseInfo, clearAttachedFiles, forceCanvasUpload, waitForCanvasStateFlush, updateCanvasData, syncFillProgressFromProcessing, syncFillProgressFromProgress, updateStreamingIndicator, markStreamingContentStarted, selectCanvasElement, relayoutElements, rotateSessionOnForbidden, enterCanvasMode, pinAndScrollToBottom, pushStreamingText, setStreamingTextImmediate, resetStreamingText])
 
   // 连接菜单处理器
   const handleConnectionMenuSelect = useMemo(
@@ -3125,16 +3071,21 @@ export function AiAssistantDrawer({
                       : "w-full flex flex-col min-h-0"
                 }
               >
-                <ScrollArea ref={scrollViewportRef} className="flex-1 min-h-0 w-full min-w-0">
-                  <div
-                    className={`space-y-6 ${
-                      isCanvasExpanded
-                        ? "px-4 py-4"
-                        : isDrawerFullscreen
-                          ? "px-6 py-4 max-w-4xl mx-auto w-full"
-                          : "px-6 py-4"
-                    }`}
+                <div className="relative flex-1 min-h-0 w-full min-w-0 flex flex-col">
+                  <ScrollArea
+                    ref={scrollViewportRef}
+                    className="flex-1 min-h-0 w-full min-w-0 [&_[data-slot=scroll-area-viewport]]:[overflow-anchor:none]"
                   >
+                    <div
+                      ref={messagesContentRef}
+                      className={`space-y-6 ${
+                        isCanvasExpanded
+                          ? "px-4 pt-4 pb-6"
+                          : isDrawerFullscreen
+                            ? "px-6 pt-4 pb-6 max-w-4xl mx-auto w-full"
+                            : "px-6 pt-4 pb-6"
+                      }`}
+                    >
                     {chatMessages.map((message, index) => {
                       const isLastAssistantMessage =
                         message.role === "assistant" &&
@@ -3174,7 +3125,27 @@ export function AiAssistantDrawer({
                       )
                     })}
                   </div>
-                </ScrollArea>
+                  </ScrollArea>
+                  <button
+                    ref={scrollBottomFabRef}
+                    type="button"
+                    aria-label="滚动到底部"
+                    title="滚动到底部"
+                    aria-hidden={!showScrollToBottom}
+                    tabIndex={showScrollToBottom ? 0 : -1}
+                    onClick={() => {
+                      if (document.activeElement === scrollBottomFabRef.current) {
+                        textareaRef.current?.focus({ preventScroll: true })
+                      }
+                      pinAndScrollToBottom("smooth")
+                    }}
+                    className={`ai-scroll-bottom-fab absolute bottom-3 left-0 right-0 mx-auto z-20 inline-flex size-8 items-center justify-center rounded-full border border-border/80 bg-background/95 text-foreground shadow-md backdrop-blur-sm hover:bg-accent active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                      showScrollToBottom ? "is-visible pointer-events-auto" : "pointer-events-none"
+                    }`}
+                  >
+                    <ArrowDown className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
 
                 <div className={!isCanvasExpanded && isDrawerFullscreen ? "max-w-4xl mx-auto w-full" : "w-full"}>
                   <ChatInputArea
