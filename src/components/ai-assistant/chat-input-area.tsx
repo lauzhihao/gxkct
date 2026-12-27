@@ -6,12 +6,22 @@
  * 包含文本输入框、发送/停止按钮、文件附件标签
  */
 
-import { forwardRef } from "react"
+import {
+  forwardRef,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react"
 import { Send, FileText, X, Square } from "lucide-react"
 import { Button } from "@/shared/components/ui/button"
-import { ExpandableTextarea } from "@/shared/components/ui/expandable-textarea"
 import type { AttachedFile } from "@/types/ai-assistant"
 import type { RegenerateTag } from "@/components/canvas-elements"
+
+const TEXTAREA_BASE_HEIGHT = 40
+const TEXTAREA_MAX_HEIGHT = 168
+const TEXTAREA_EXPANDED_THRESHOLD = 46
+const TEXTAREA_MAX_LENGTH = 10000
 
 /**
  * 聊天输入区域 Props
@@ -70,6 +80,85 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
     },
     ref
   ) {
+    const textareaId = useId()
+    const wrapperRef = useRef<HTMLDivElement | null>(null)
+    const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+    const lastCompositionEndAtRef = useRef<number | null>(null)
+    const lastExpandedRef = useRef<boolean>(isInputExpanded)
+    const inputMessageRef = useRef<string>(inputMessage)
+    const onExpandedChangeRef = useRef(onExpandedChange)
+
+    const setTextareaRefs = useCallback(
+      (node: HTMLTextAreaElement | null) => {
+        textareaRef.current = node
+        if (typeof ref === "function") {
+          ref(node)
+        } else if (ref) {
+          ref.current = node
+        }
+      },
+      [ref]
+    )
+
+    const syncTextareaHeight = useCallback(() => {
+      const textarea = textareaRef.current
+      if (!textarea) return
+
+      const emitExpanded = (expanded: boolean) => {
+        if (lastExpandedRef.current !== expanded) {
+          lastExpandedRef.current = expanded
+          onExpandedChangeRef.current(expanded)
+        }
+      }
+
+      if (inputMessageRef.current.length === 0) {
+        textarea.style.height = `${TEXTAREA_BASE_HEIGHT}px`
+        textarea.style.overflowY = "hidden"
+        emitExpanded(false)
+        return
+      }
+
+      const prevScrollTop = textarea.scrollTop
+      textarea.style.height = "0px"
+      textarea.style.overflowY = "hidden"
+      const rawScrollHeight = textarea.scrollHeight
+      const nextHeight = Math.min(
+        Math.max(rawScrollHeight, TEXTAREA_BASE_HEIGHT),
+        TEXTAREA_MAX_HEIGHT
+      )
+      textarea.style.height = `${nextHeight}px`
+      const isOverflowing = rawScrollHeight > TEXTAREA_MAX_HEIGHT
+      textarea.style.overflowY = isOverflowing ? "auto" : "hidden"
+      if (isOverflowing) {
+        textarea.scrollTop = prevScrollTop
+      }
+      emitExpanded(rawScrollHeight > TEXTAREA_EXPANDED_THRESHOLD)
+    }, [])
+
+    useLayoutEffect(() => {
+      onExpandedChangeRef.current = onExpandedChange
+    }, [onExpandedChange])
+
+    useLayoutEffect(() => {
+      lastExpandedRef.current = isInputExpanded
+    }, [isInputExpanded])
+
+    useLayoutEffect(() => {
+      inputMessageRef.current = inputMessage
+      syncTextareaHeight()
+    }, [inputMessage, placeholder, syncTextareaHeight])
+
+    useLayoutEffect(() => {
+      const wrapper = wrapperRef.current
+      if (!wrapper || typeof ResizeObserver === "undefined") return
+
+      const observer = new ResizeObserver(() => {
+        syncTextareaHeight()
+      })
+      observer.observe(wrapper)
+      return () => observer.disconnect()
+    }, [syncTextareaHeight])
+
     const handleSend = () => {
       if (isGenerating) return
       if ((!inputMessage.trim() && !regenerateTag) || isUploadingFile) return
@@ -90,10 +179,7 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
       onRemoveFile(fileId)
     }
 
-    // 按钮位置样式
-    const buttonPositionStyle = isInputExpanded
-      ? { bottom: "12px", top: "auto", transform: "translateY(0)" }
-      : { top: "50%", bottom: "auto", transform: "translateY(-50%)" }
+    const showBottomRow = attachedFiles.length > 0 || isUploadingFile
 
     return (
       <div
@@ -113,7 +199,8 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
               type="button"
               onClick={handleRemoveRegenerateTag}
               className={`flex-shrink-0 p-0.5 rounded hover:bg-black/5 ${regenerateTag.color_config.text} hover:text-opacity-80 transition-colors ml-2`}
-              title="移除标签"
+              aria-label="移除重做标签"
+              title="移除重做标签"
             >
               <X className="h-3 w-3" />
             </button>
@@ -121,93 +208,108 @@ export const ChatInputArea = forwardRef<HTMLTextAreaElement, ChatInputAreaProps>
         )}
 
         {/* 输入框区域 */}
-        <div className="relative">
+        <div ref={wrapperRef} className="relative">
           <div className="ai-assistant-border-wrapper">
             <div className="ai-assistant-border-surface">
-              <ExpandableTextarea
-                ref={ref}
+              <label htmlFor={textareaId} className="sr-only">
+                输入消息
+              </label>
+              <textarea
+                id={textareaId}
+                ref={setTextareaRefs}
+                rows={1}
+                maxLength={TEXTAREA_MAX_LENGTH}
                 value={inputMessage}
-                onChange={onInputChange}
-                onExpandedChange={onExpandedChange}
-                placeholder={placeholder || "询问任何问题"}
-                className="ai-assistant-textarea bg-background/80 px-3 py-2 text-sm pr-16"
-                rows={4}
-                hideCounter
+                onChange={(event) => onInputChange(event.target.value)}
+                onCompositionEnd={(event) => {
+                  lastCompositionEndAtRef.current = event.timeStamp
+                }}
                 onKeyDown={(event) => {
-                  if (
-                    event.key === "Enter" &&
-                    !event.shiftKey &&
-                    !event.nativeEvent.isComposing
-                  ) {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    if (
+                      event.nativeEvent.isComposing ||
+                      event.nativeEvent.keyCode === 229 ||
+                      (lastCompositionEndAtRef.current !== null &&
+                        Math.abs(event.timeStamp - lastCompositionEndAtRef.current) < 50)
+                    ) {
+                      return
+                    }
                     event.preventDefault()
                     handleSend()
                   }
                 }}
+                placeholder={placeholder || "询问任何问题"}
+                className="ai-assistant-textarea block w-full resize-none box-border bg-background/80 px-3 py-2 pr-12 text-base sm:text-sm leading-6 min-h-[40px] max-h-[168px] overflow-y-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               />
+
+              {/* 发送/停止按钮 */}
+              {isGenerating ? (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="destructive"
+                  className="absolute right-2 bottom-1.5 h-7 w-7 rounded-full z-10 active:scale-95 transition-transform duration-150"
+                  onClick={handleStop}
+                  aria-label="停止生成"
+                  title="停止生成"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="icon"
+                  className="absolute right-2 bottom-1.5 h-7 w-7 rounded-full z-10 active:scale-95 transition-transform duration-150"
+                  disabled={(!inputMessage.trim() && !regenerateTag) || isUploadingFile}
+                  onClick={handleSend}
+                  aria-label={isUploadingFile ? "文件处理中" : "发送消息"}
+                  title={isUploadingFile ? "文件处理中" : "发送消息"}
+                >
+                  <Send className={`h-4 w-4 ${isUploadingFile ? "opacity-60" : ""}`} />
+                </Button>
+              )}
             </div>
           </div>
-
-          {/* 发送/停止按钮 */}
-          {isGenerating ? (
-            <Button
-              size="icon"
-              variant="destructive"
-              className="absolute right-3 h-7 w-7 rounded-full transition-[transform,top,bottom] duration-200 z-10"
-              style={buttonPositionStyle}
-              onClick={handleStop}
-              title="停止生成"
-            >
-              <Square className="h-3.5 w-3.5 fill-current" />
-            </Button>
-          ) : (
-            <Button
-              size="icon"
-              className="absolute right-3 h-7 w-7 rounded-full transition-[transform,top,bottom] duration-200 z-10"
-              style={buttonPositionStyle}
-              disabled={(!inputMessage.trim() && !regenerateTag) || isUploadingFile}
-              onClick={handleSend}
-              title={isUploadingFile ? "文件处理中" : "发送消息"}
-            >
-              <Send className={`h-4 w-4 ${isUploadingFile ? "opacity-60" : ""}`} />
-            </Button>
-          )}
         </div>
 
         {/* 底部信息区域 */}
-        <div className="flex items-center gap-2 min-h-[20px]">
-          {/* 文件标签区域 */}
-          {attachedFiles.length > 0 && (
-            <div className="flex items-center gap-1.5 flex-shrink-0 overflow-x-auto max-w-[60%]">
-              {attachedFiles.map((file) => (
-                <div
-                  key={file.id}
-                  className="ai-file-tag flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-xs group"
-                >
-                  <FileText className="h-3.5 w-3.5 text-primary flex-shrink-0" />
-                  <span
-                    className="truncate max-w-[120px] text-foreground/80"
-                    title={file.name}
+        {showBottomRow && (
+          <div className="flex items-center gap-2">
+            {/* 文件标签区域 */}
+            {attachedFiles.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-shrink-0 overflow-x-auto max-w-[60%]">
+                {attachedFiles.map((file) => (
+                  <div
+                    key={file.id}
+                    className="ai-file-tag flex items-center gap-1.5 px-2 py-1 rounded-md bg-primary/10 border border-primary/20 text-xs group"
                   >
-                    {file.name}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveFile(file.id)}
-                    className="flex-shrink-0 p-0.5 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors"
-                    title="移除文件"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-          {isUploadingFile && (
-            <p className="text-xs text-muted-foreground whitespace-normal leading-snug ml-auto">
-              文件处理中，请稍候...
-            </p>
-          )}
-        </div>
+                    <FileText className="h-3.5 w-3.5 text-primary flex-shrink-0" />
+                    <span
+                      className="truncate max-w-[120px] text-foreground/80"
+                      title={file.name}
+                    >
+                      {file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFile(file.id)}
+                      className="flex-shrink-0 p-0.5 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors"
+                      aria-label={`移除附件 ${file.name}`}
+                      title={`移除附件 ${file.name}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {isUploadingFile && (
+              <p className="text-xs text-muted-foreground whitespace-normal leading-snug ml-auto">
+                文件处理中，请稍候...
+              </p>
+            )}
+          </div>
+        )}
       </div>
     )
   }
