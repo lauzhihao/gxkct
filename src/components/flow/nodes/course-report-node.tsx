@@ -96,7 +96,7 @@ export const CourseReportNode = memo(function CourseReportNode(
             {userName}
           </span>
           {data.createdAt && (
-            <span className="text-stone-400 text-xs">
+            <span className="text-stone-500 text-xs">
               创建于 {data.createdAt}
             </span>
           )}

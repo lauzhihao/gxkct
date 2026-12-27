@@ -377,10 +377,10 @@ export function CanvasKsaEditor({
                       <button
                         onClick={() => handleDelete(item.id)}
                         disabled={isSaving}
-                        className="p-1 rounded hover:bg-red-100 transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="p-1 rounded hover:bg-[#fbeae8] transition-colors flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                         title="删除"
                       >
-                        <Trash2 className="w-4 h-4 text-red-600" />
+                        <Trash2 className="w-4 h-4 text-[#b84a3e]" />
                       </button>
                     </div>
                   </div>

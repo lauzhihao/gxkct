@@ -44,7 +44,7 @@ export const ChapterNodeComponent = memo(function ChapterNodeComponent({
           <Clock className="h-3.5 w-3.5" />
           <span>{totalHours} 学时</span>
         </div>
-        <span className="text-stone-400 text-xs">
+        <span className="text-stone-500 text-xs">
           (理论 {data.theory_hours || 0} / 实践 {data.practice_hours || 0})
         </span>
       </div>

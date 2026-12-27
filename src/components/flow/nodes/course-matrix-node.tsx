@@ -127,7 +127,7 @@ export const CourseMatrixNode = memo(function CourseMatrixNode({
                     </th>
                   ))}
                   {objectiveCount > 4 && (
-                    <th className="px-4 py-3 text-center text-[#788699]">...</th>
+                    <th className="px-4 py-3 text-center text-[#556478]">...</th>
                   )}
                 </tr>
               </thead>
@@ -166,13 +166,13 @@ export const CourseMatrixNode = memo(function CourseMatrixNode({
                               })}
                             </div>
                           ) : (
-                            <span className="text-gray-300 text-center block">-</span>
+                            <span className="text-stone-500 text-center block">-</span>
                           )}
                         </td>
                       )
                     })}
                     {objectiveCount > 4 && (
-                      <td className="px-4 py-3 text-center text-gray-300">...</td>
+                      <td className="px-4 py-3 text-center text-stone-500">...</td>
                     )}
                   </tr>
                 ))}

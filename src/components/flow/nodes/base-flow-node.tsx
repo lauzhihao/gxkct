@@ -84,7 +84,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
   showSourceHandle = false,
   showLeftHandle = false,
   showRightHandle = true,
-  handleColorClass = "!bg-[#a89f91]",
+  handleColorClass = "!bg-[#7a7063]",
   onDelete,
   onEdit,
   onRefresh,
@@ -162,7 +162,7 @@ export const BaseFlowNode = memo(function BaseFlowNode({
           id="top"
           type="target"
           position={Position.Top}
-          className="!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa]"
+          className="!w-3 !h-3 !bg-[#7a7063] !border-2 !border-[#fffdfa]"
         />
       )}
 

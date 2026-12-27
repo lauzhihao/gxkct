@@ -225,7 +225,7 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
     >
       {/* 矩阵表格 */}
       {rows.length === 0 ? (
-        <div className="text-sm text-gray-400 text-center py-4">暂无课点数据</div>
+        <div className="text-sm text-stone-500 text-center py-4">暂无课点数据</div>
       ) : (
         <>
           {/* 框高跟着窗口走，底边横向条留在可见范围内，不再固定到 1200px 表尾 */}
@@ -317,7 +317,7 @@ export const ProjectMatrixNodeComponent = memo(function ProjectMatrixNodeCompone
                               ))}
                             </div>
                           ) : (
-                            <span className="text-gray-300">-</span>
+                            <span className="text-stone-500">-</span>
                           )}
                         </td>
                       )

@@ -42,9 +42,9 @@ function InfoItem({
   if (!value && value !== 0) return null
   return (
     <div className={`flex items-center gap-1.5 text-xs ${className}`}>
-      {Icon && <Icon className="w-3 h-3 text-stone-400 flex-shrink-0" />}
-      <span className="text-stone-400 flex-shrink-0">{label}</span>
-      <span className="text-stone-600 truncate">{value}</span>
+      {Icon && <Icon className="w-3 h-3 text-stone-500 flex-shrink-0" />}
+      <span className="text-stone-500 flex-shrink-0">{label}</span>
+      <span className="text-stone-700 truncate">{value}</span>
     </div>
   )
 }

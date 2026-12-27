@@ -781,7 +781,7 @@ export function CanvasCoursePointEditor({
                         {localCoursePoints.length > 0 && (
                           <button
                             onClick={() => handleDelete(coursePoint.id)}
-                            className="p-1 text-muted-foreground hover:text-red-600 transition-colors"
+                            className="p-1 text-muted-foreground hover:text-[#b84a3e] transition-colors"
                             title="删除"
                           >
                             <Trash2 className="w-4 h-4" />

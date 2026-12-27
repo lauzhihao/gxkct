@@ -95,7 +95,7 @@ export const BasePanelNode = memo(function BasePanelNode({
   showSourceHandle = false,
   showLeftHandle = false,
   showRightHandle = true,
-  handleColorClass = "!bg-[#a89f91]",
+  handleColorClass = "!bg-[#7a7063]",
   showRightExpandHandle = false,
   rightExpandColorClass,
   childCount,
@@ -187,7 +187,7 @@ export const BasePanelNode = memo(function BasePanelNode({
           type="target"
           position={Position.Top}
           isConnectableStart={false}
-          className="!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa]"
+          className="!w-3 !h-3 !bg-[#7a7063] !border-2 !border-[#fffdfa]"
         />
       )}
 
@@ -311,7 +311,7 @@ export const BasePanelNode = memo(function BasePanelNode({
               <TooltipContent>点击添加</TooltipContent>
             </Tooltip>
             {emptyStateDescription ? (
-              <p className="text-xs leading-5 text-stone-500">{emptyStateDescription}</p>
+              <p className="text-xs leading-5 text-stone-600">{emptyStateDescription}</p>
             ) : null}
           </div>
         </div>
@@ -324,7 +324,7 @@ export const BasePanelNode = memo(function BasePanelNode({
           type="source"
           position={Position.Bottom}
           isConnectableStart={!isSourceHandleDisabled}
-          className={`!w-3 !h-3 !bg-[#a89f91] !border-2 !border-[#fffdfa] ${disabledSourceHandleClass}`}
+          className={`!w-3 !h-3 !bg-[#7a7063] !border-2 !border-[#fffdfa] ${disabledSourceHandleClass}`}
         />
       )}
 
@@ -372,7 +372,7 @@ export const BasePanelNode = memo(function BasePanelNode({
             !w-6 !h-6 !border-2 !border-white !shadow-md
             ${isSourceHandleDisabled ? "" : "hover:!shadow-lg"} !transition-all
             ${isSourceHandleDisabled ? "!cursor-not-allowed" : "!cursor-pointer"}
-            ${rightExpandColorClass || '!bg-[#a89f91]'} ${disabledSourceHandleClass}
+            ${rightExpandColorClass || '!bg-[#7a7063]'} ${disabledSourceHandleClass}
           `}
         >
           <Plus className="w-3.5 h-3.5 text-white absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none" />

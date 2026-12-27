@@ -47,7 +47,7 @@ export const CoursePointNode = memo(function CoursePointNode({
       {nodeData.description ? (
         <p className="text-sm text-stone-600 line-clamp-2">{nodeData.description}</p>
       ) : (
-        <p className="text-sm text-stone-400 italic">暂无描述</p>
+        <p className="text-sm text-stone-500 italic">暂无描述</p>
       )}
     </BaseStaticCardNode>
   )

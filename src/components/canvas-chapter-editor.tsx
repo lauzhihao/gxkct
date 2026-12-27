@@ -243,7 +243,7 @@ export function CanvasChapterEditor({
                           size="sm"
                           variant="ghost"
                           onClick={() => removeChapter(chapter.id)}
-                          className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                          className="h-8 w-8 p-0 text-[#b84a3e] hover:text-[#96382f] hover:bg-[#fbeae8]"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>

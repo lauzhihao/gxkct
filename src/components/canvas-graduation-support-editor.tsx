@@ -323,7 +323,7 @@ export function CanvasGraduationSupportEditor({
           <div className="border-t border-dashed border-border mb-4" />
 
           {lockOrganizationSelection && (
-            <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            <div className="mb-4 rounded-md border border-[#dac795] bg-[#faf3df] px-3 py-2 text-xs text-[#61480d]">
               以下数据来自已确定的专业支撑关系，暂不支持在设计模式下编辑。
             </div>
           )}

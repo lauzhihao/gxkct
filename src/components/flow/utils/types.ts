@@ -243,7 +243,7 @@ export const SUPPORT_WARM_THEME = {
     idleSoft: "bg-[#eef0e6]/65 text-[#445632] border-[#d2dac2]",
     hoverSoft: "bg-[#eef0e6]/65 text-[#445632] border-[#d2dac2] hover:border-[#9fab86] hover:bg-[#eef0e6]",
   },
-  inactive: "bg-[#f7f5f0] text-stone-400 border-[#e4dfd6] hover:bg-[#efeae1] hover:text-stone-600",
+  inactive: "bg-[#f7f5f0] text-stone-600 border-[#ded8ce] hover:bg-[#efeae1] hover:text-stone-800",
 } as const
 
 /**

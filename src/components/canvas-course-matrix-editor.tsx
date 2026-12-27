@@ -544,7 +544,7 @@ export function CanvasCourseMatrixEditor({
                   className="px-4 py-3 text-center font-medium text-stone-600 border border-[#e4dfd6] bg-[#f3f4f7] min-w-[200px]"
                 >
                   <div className="text-[#384659]">目标{obj.index}</div>
-                  <div className="text-xs text-stone-500 mt-1 line-clamp-2">
+                  <div className="text-xs text-stone-600 mt-1 line-clamp-2">
                     {obj.content}
                   </div>
                 </th>

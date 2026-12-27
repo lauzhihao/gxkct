@@ -354,7 +354,7 @@ function TaskObjectivesManageDialog({
                             className="p-1.5 rounded hover:bg-secondary transition-colors"
                             title="删除"
                           >
-                            <Trash2 className="w-4 h-4 text-muted-foreground hover:text-red-600" />
+                            <Trash2 className="w-4 h-4 text-muted-foreground hover:text-[#b84a3e]" />
                           </button>
                         </PopoverTrigger>
                         <PopoverContent side="top" align="end" className="w-auto p-3">
@@ -365,10 +365,10 @@ function TaskObjectivesManageDialog({
                             <button
                               type="button"
                               onClick={() => handleDelete(obj.id)}
-                              className="p-1.5 rounded hover:bg-red-100 transition-colors"
+                              className="p-1.5 rounded hover:bg-[#fbeae8] transition-colors"
                               title="确认删除"
                             >
-                              <Trash2 className="w-4 h-4 text-red-600" />
+                              <Trash2 className="w-4 h-4 text-[#b84a3e]" />
                             </button>
                             <button
                               type="button"
