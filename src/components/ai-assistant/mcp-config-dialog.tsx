@@ -136,6 +136,7 @@ function buildSkillMarkdown(mcpUrl: string): string {
 
 export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
   const [loading, setLoading] = useState(false)
+  const [statusLoadFailed, setStatusLoadFailed] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [revoking, setRevoking] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -166,19 +167,23 @@ export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
   const loadStatus = useCallback(async () => {
     const seq = ++requestSeqRef.current
     setLoading(true)
+    setStatusLoadFailed(false)
     setErrorMessage(null)
     try {
       const res = await mcpKeyApi.getStatus()
       if (seq !== requestSeqRef.current) return
       if (res.error || !res.data) {
         setStatusData(null)
+        setStatusLoadFailed(true)
         setErrorMessage(res.error || "加载密钥状态失败")
         return
       }
       setStatusData(res.data)
+      setStatusLoadFailed(false)
     } catch (error) {
       if (seq !== requestSeqRef.current) return
       setStatusData(null)
+      setStatusLoadFailed(true)
       setErrorMessage(error instanceof Error ? error.message : "加载密钥状态失败")
     } finally {
       if (seq === requestSeqRef.current) {
@@ -194,6 +199,7 @@ export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
     }
     requestSeqRef.current += 1
     setIssuedApiKey(null)
+    setStatusLoadFailed(false)
     setIssuing(false)
     setRevoking(false)
     setLoading(false)
@@ -318,7 +324,7 @@ export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
   const effectiveStatus: McpApiKeyStatus = statusData?.status ?? "none"
   const badgeMeta = loading && !statusData
     ? { label: "加载中", variant: "outline" as const }
-    : !statusData && errorMessage
+    : statusLoadFailed
       ? { label: "暂不可用", variant: "secondary" as const }
       : STATUS_BADGE_META[effectiveStatus]
   const hasActiveKey = Boolean(statusData?.hasActiveKey)
@@ -360,7 +366,17 @@ export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  {hasActiveKey ? (
+                  {statusLoadFailed ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={loading}
+                      onClick={() => void loadStatus()}
+                    >
+                      重试
+                    </Button>
+                  ) : hasActiveKey ? (
                     <>
                       <Button
                         type="button"
@@ -391,7 +407,7 @@ export function McpConfigDialog({ open, onOpenChange }: McpConfigDialogProps) {
                     <Button
                       type="button"
                       size="sm"
-                      disabled={issuing || loading}
+                      disabled={issuing || loading || statusLoadFailed}
                       onClick={() => void handleIssueKey()}
                     >
                       {issuing ? (
