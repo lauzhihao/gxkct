@@ -396,6 +396,8 @@ function AiCanvasPanelInner({
   const prevNodePositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map())
   // 记录上一次外部传入的选中节点 ID 集合，用于检测外部触发的选中变化（支持多选）
   const prevExternalSelectedIdsRef = useRef<Set<string>>(new Set())
+  // 首次加载时若 disableAutoFocus 为 true，待其解除后补执行一次视角居中
+  const pendingInitialFocusRef = useRef(false)
 
   useEffect(() => {
     flowNodesRef.current = flowNodes
@@ -509,6 +511,7 @@ function AiCanvasPanelInner({
         }
       } else if (!disableAutoFocus && hasNodeChange) {
         if (isInitialLoad && nodes.length > 0) {
+          pendingInitialFocusRef.current = false
           // 首次加载：优先聚焦选中节点，否则聚焦第一个节点
           const selectedNode = nodes.find(n => n.selected)
           const targetNode = selectedNode || nodes[0]
@@ -541,11 +544,31 @@ function AiCanvasPanelInner({
             )
           }, 50)
         }
+      } else if (disableAutoFocus && isInitialLoad && nodes.length > 0) {
+        pendingInitialFocusRef.current = true
       }
     } else {
       // 无节点/数据变化时也更新选中状态的 ref
       prevNodePositionsRef.current = currentNodePositions
       prevExternalSelectedIdsRef.current = externalSelectedIds
+    }
+
+    if (nodes.length === 0) {
+      pendingInitialFocusRef.current = false
+    } else if (!disableAutoFocus && pendingInitialFocusRef.current) {
+      pendingInitialFocusRef.current = false
+      const selectedNode = nodes.find(n => n.selected)
+      const targetNode = selectedNode || nodes[0]
+      const nodeWidth = targetNode.measured?.width || targetNode.width || 300
+      const nodeHeight = targetNode.measured?.height || targetNode.height || 200
+      const absolutePos = getAbsolutePosition(targetNode, nodeMap)
+      setTimeout(() => {
+        setCenter(
+          absolutePos.x + nodeWidth / 2,
+          absolutePos.y + nodeHeight / 2,
+          { zoom: 1, duration: 0 }
+        )
+      }, 50)
     }
   }, [nodes, setNodes, setCenter, getZoom, disableAutoFocus, disableAutoSelectNewNodes])
 

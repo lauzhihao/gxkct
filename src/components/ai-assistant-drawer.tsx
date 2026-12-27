@@ -1274,7 +1274,7 @@ export function AiAssistantDrawer({
     setSessionId(targetId)
     setChatMessages(loaded.messages)
     setIsActiveCourseDetailSession(Boolean(loaded.meta?.isCourseDetailSession))
-    saveSessionToStorage(targetId, loaded.messages)
+    saveSessionToStorage(targetId, loaded.messages, { touchUpdatedAt: false })
     setSessions(listSessionsFromStorage(resolvedUserId))
 
     if (
@@ -2890,6 +2890,16 @@ export function AiAssistantDrawer({
       <SheetContent
         side="right"
         showClose={false}
+        onEscapeKeyDown={(event) => {
+          if (
+            isSidebarExpanded &&
+            typeof window !== "undefined" &&
+            window.innerWidth < 640
+          ) {
+            event.preventDefault()
+            setIsSidebarExpanded(false)
+          }
+        }}
         className={`ai-drawer-content p-0 bg-background border-border/40 transition-[width] duration-300 ease-out ${
           isFullWidth
             ? "!w-full !max-w-none border-l-0"
