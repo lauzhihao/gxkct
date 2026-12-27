@@ -197,18 +197,86 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
   const isUploadingRef = useRef(false)
   const uploadingPromiseRef = useRef<Promise<string | null> | null>(null)
   const lastAutoUploadAtRef = useRef(0)
+  const prevSessionIdRef = useRef(sessionId)
 
-  // 初始化：从本地存储恢复 ossKey
+  // 切换会话时同步刷盘旧会话、重置内存状态并加载目标会话 ossKey
   useEffect(() => {
-    if (typeof window === "undefined" || !sessionId) return
+    const prevSessionId = prevSessionIdRef.current
+    const isSessionChanged = prevSessionId !== sessionId
+
+    if (isSessionChanged) {
+      if (
+        typeof window !== "undefined" &&
+        prevSessionId &&
+        saveTimerRef.current &&
+        canvasDataRef.current
+      ) {
+        const pendingContent: CanvasContentData = {
+          version: CANVAS_VERSION,
+          sessionId: prevSessionId,
+          timestamp: Date.now(),
+          elements: canvasDataRef.current.elements,
+          edges: canvasDataRef.current.edges,
+          specialComponents: canvasDataRef.current.specialComponents,
+          selectedIds: canvasDataRef.current.selectedIds,
+        }
+        try {
+          localStorage.setItem(
+            `${STORAGE_KEY_CANVAS_CONTENT}_${prevSessionId}`,
+            JSON.stringify(pendingContent),
+          )
+        } catch (error) {
+          console.error("[画布] 切换会话前同步保存失败:", error)
+        }
+      }
+
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = null
+      }
+      if (coalescedUploadTimerRef.current) {
+        clearTimeout(coalescedUploadTimerRef.current)
+        coalescedUploadTimerRef.current = null
+      }
+      canvasDataRef.current = null
+      lastAutoUploadAtRef.current = 0
+      prevSessionIdRef.current = sessionId
+    }
+
+    if (typeof window === "undefined" || !sessionId) {
+      if (isSessionChanged) {
+        setState({
+          ossKey: null,
+          isUploading: false,
+          lastUploadTime: null,
+          hasUnsavedChanges: false,
+        })
+      }
+      return
+    }
 
     try {
       const storedOssKey = localStorage.getItem(`${STORAGE_KEY_CANVAS_OSS_KEY}_${sessionId}`)
-      if (storedOssKey) {
-        setState(prev => ({ ...prev, ossKey: storedOssKey }))
+      if (isSessionChanged) {
+        setState({
+          ossKey: storedOssKey || null,
+          isUploading: false,
+          lastUploadTime: null,
+          hasUnsavedChanges: false,
+        })
+      } else if (storedOssKey) {
+        setState((prev) => ({ ...prev, ossKey: storedOssKey }))
       }
     } catch (error) {
       console.error("读取 OSS Key 失败:", error)
+      if (isSessionChanged) {
+        setState({
+          ossKey: null,
+          isUploading: false,
+          lastUploadTime: null,
+          hasUnsavedChanges: false,
+        })
+      }
     }
   }, [sessionId])
 
@@ -266,6 +334,7 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
     }
 
     saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null
       const content = serializeCanvas()
       if (!content) {
         console.log("[画布] saveToLocal: 无画布数据可保存")
@@ -280,6 +349,27 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
         console.error("[画布] 保存到本地存储失败:", error)
       }
     }, SAVE_TO_LOCAL_DEBOUNCE_MS)
+  }, [sessionId, serializeCanvas])
+
+  /**
+   * 立即将当前缓存画布同步写入本地存储（取消待执行防抖定时器）
+   */
+  const flushToLocal = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    if (typeof window === "undefined" || !sessionId) return
+
+    const content = serializeCanvas()
+    if (!content) return
+
+    const storageKey = `${STORAGE_KEY_CANVAS_CONTENT}_${sessionId}`
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(content))
+    } catch (error) {
+      console.error("[画布] 同步保存到本地存储失败:", error)
+    }
   }, [sessionId, serializeCanvas])
 
   /**
@@ -306,17 +396,18 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
     setState(prev => ({ ...prev, isUploading: true }))
 
     const uploadPromise = (async (): Promise<string | null> => {
+      const targetSessionId = sessionId
       try {
         // 1. 序列化内容并计算大小
         const contentJson = JSON.stringify(content)
         const contentSize = new Blob([contentJson]).size
 
         // 2. 从 sessionId 解析日期，格式：session_{timestamp}_{random}
-        const timestampMatch = sessionId.match(/^session_(\d+)_/)
+        const timestampMatch = targetSessionId.match(/^session_(\d+)_/)
         const timestamp = timestampMatch ? parseInt(timestampMatch[1], 10) : Date.now()
         const sessionDate = new Date(timestamp)
         const dateStr = `${sessionDate.getFullYear()}${String(sessionDate.getMonth() + 1).padStart(2, "0")}${String(sessionDate.getDate()).padStart(2, "0")}`
-        const fileName = `gxkct/course_ai_canvas/${dateStr}/${sessionId}.json`
+        const fileName = `gxkct/course_ai_canvas/${dateStr}/${targetSessionId}.json`
 
         // 3. 获取上传签名
         const presignResponse = await canvasApi.getPresignUrl({
@@ -348,17 +439,19 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
           throw new Error("上传到 OSS 失败")
         }
 
-        // 4. 更新状态和本地存储
-        setState(prev => ({
-          ...prev,
-          ossKey,
-          lastUploadTime: Date.now(),
-          hasUnsavedChanges: false,
-        }))
-
-        // 保存 ossKey 到本地存储
+        // 保存 ossKey 到本地存储（按上传时的目标会话键落盘）
         if (typeof window !== "undefined") {
-          localStorage.setItem(`${STORAGE_KEY_CANVAS_OSS_KEY}_${sessionId}`, ossKey)
+          localStorage.setItem(`${STORAGE_KEY_CANVAS_OSS_KEY}_${targetSessionId}`, ossKey)
+        }
+
+        // 仅在仍处于同一会话时更新 React 状态，防止旧请求串扰新会话
+        if (prevSessionIdRef.current === targetSessionId) {
+          setState(prev => ({
+            ...prev,
+            ossKey,
+            lastUploadTime: Date.now(),
+            hasUnsavedChanges: false,
+          }))
         }
 
         onUploadSuccess?.(ossKey)
@@ -371,7 +464,9 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
       } finally {
         isUploadingRef.current = false
         uploadingPromiseRef.current = null
-        setState(prev => ({ ...prev, isUploading: false }))
+        if (prevSessionIdRef.current === targetSessionId) {
+          setState(prev => ({ ...prev, isUploading: false }))
+        }
       }
     })()
 
@@ -472,19 +567,19 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
   }, [uploadToOss])
 
   /**
-   * 从本地存储加载画布数据
+   * 按指定会话 ID 从本地存储加载画布数据
    */
-  const loadFromLocal = useCallback((): CanvasContentData | null => {
+  const loadFromLocalBySessionId = useCallback((targetSessionId: string): CanvasContentData | null => {
     if (typeof window === "undefined") {
       console.log("[画布] loadFromLocal: 非浏览器环境")
       return null
     }
-    if (!sessionId) {
+    if (!targetSessionId) {
       console.log("[画布] loadFromLocal: sessionId为空")
       return null
     }
 
-    const storageKey = `${STORAGE_KEY_CANVAS_CONTENT}_${sessionId}`
+    const storageKey = `${STORAGE_KEY_CANVAS_CONTENT}_${targetSessionId}`
     try {
       const stored = localStorage.getItem(storageKey)
       if (stored) {
@@ -498,29 +593,63 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
       console.error("[画布] 从本地存储加载失败:", error)
     }
     return null
-  }, [sessionId])
+  }, [])
 
   /**
-   * 清除持久化数据
+   * 从本地存储加载当前会话画布数据
    */
-  const clearPersistence = useCallback(() => {
-    if (typeof window === "undefined") return
+  const loadFromLocal = useCallback((): CanvasContentData | null => {
+    return loadFromLocalBySessionId(sessionId)
+  }, [loadFromLocalBySessionId, sessionId])
 
+  /**
+   * 仅重置内存态和定时器，绝不删除 localStorage 数据
+   */
+  const resetInMemoryPersistence = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    if (coalescedUploadTimerRef.current) {
+      clearTimeout(coalescedUploadTimerRef.current)
+      coalescedUploadTimerRef.current = null
+    }
+    if (uploadTimerRef.current) {
+      clearInterval(uploadTimerRef.current)
+      uploadTimerRef.current = null
+    }
     canvasDataRef.current = null
+    lastAutoUploadAtRef.current = 0
     setState({
       ossKey: null,
       isUploading: false,
       lastUploadTime: null,
       hasUnsavedChanges: false,
     })
+  }, [])
+
+  /**
+   * 删除指定会话的本地画布持久化数据
+   */
+  const deleteSessionPersistence = useCallback((targetSessionId: string) => {
+    if (typeof window === "undefined" || !targetSessionId) return
 
     try {
-      localStorage.removeItem(`${STORAGE_KEY_CANVAS_CONTENT}_${sessionId}`)
-      localStorage.removeItem(`${STORAGE_KEY_CANVAS_OSS_KEY}_${sessionId}`)
+      localStorage.removeItem(`${STORAGE_KEY_CANVAS_CONTENT}_${targetSessionId}`)
+      localStorage.removeItem(`${STORAGE_KEY_CANVAS_OSS_KEY}_${targetSessionId}`)
     } catch (error) {
-      console.error("清除持久化数据失败:", error)
+      console.error("删除指定会话持久化数据失败:", error)
     }
-  }, [sessionId])
+  }, [])
+
+  /**
+   * 清除持久化数据
+   */
+  const clearPersistence = useCallback(() => {
+    resetInMemoryPersistence()
+    if (typeof window === "undefined") return
+    deleteSessionPersistence(sessionId)
+  }, [deleteSessionPersistence, resetInMemoryPersistence, sessionId])
 
   // 自动上传定时器
   useEffect(() => {
@@ -571,7 +700,11 @@ export function useCanvasPersistence(options: UseCanvasPersistenceOptions) {
     getOssKey,
     forceUpload,
     saveToLocal,
+    flushToLocal,
     loadFromLocal,
+    loadFromLocalBySessionId,
+    resetInMemoryPersistence,
+    deleteSessionPersistence,
     clearPersistence,
   }
 }

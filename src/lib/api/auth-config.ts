@@ -32,8 +32,9 @@ const AUTH_SEMESTER_CONTEXT_KEY = "education-api-semester-context"
 const MANAGED_LOCAL_STORAGE_PREFIX = "education-api-"
 // 与 src/components/ai-assistant/api-config.ts 的 STORAGE_KEYS 保持一致；
 // 直接使用常量避免循环依赖（api-config.ts 导入了本文件的 getStoredAuthToken）。
-const AI_ASSISTANT_SESSION_ID_KEY = "ai-assistant-session-id"
+const AI_ASSISTANT_SESSION_KEY_PREFIX = "ai-assistant-session"
 const AI_ASSISTANT_MESSAGES_KEY = "ai-assistant-messages"
+const AI_CANVAS_KEY_PREFIX = "ai-canvas-"
 
 // 退出登录时保留的非敏感偏好键
 const PRESERVED_LOCAL_STORAGE_KEYS = new Set<string>([
@@ -41,23 +42,25 @@ const PRESERVED_LOCAL_STORAGE_KEYS = new Set<string>([
   "currentActivePage",
   "education-current-school",
   "education-tree-collapsed",
+  "ai-assistant-canvas-layout",
 ])
 
 function clearManagedLocalStorage(): void {
   const keys = Object.keys(localStorage)
 
   keys.forEach((key) => {
-    if (
-      key === AUTH_TOKEN_KEY ||
-      key === AUTH_USER_KEY ||
-      key === AI_ASSISTANT_SESSION_ID_KEY ||
-      key === AI_ASSISTANT_MESSAGES_KEY
-    ) {
-      localStorage.removeItem(key)
+    if (PRESERVED_LOCAL_STORAGE_KEYS.has(key)) {
       return
     }
 
-    if (PRESERVED_LOCAL_STORAGE_KEYS.has(key)) {
+    if (
+      key === AUTH_TOKEN_KEY ||
+      key === AUTH_USER_KEY ||
+      key === AI_ASSISTANT_MESSAGES_KEY ||
+      key.startsWith(AI_ASSISTANT_SESSION_KEY_PREFIX) ||
+      key.startsWith(AI_CANVAS_KEY_PREFIX)
+    ) {
+      localStorage.removeItem(key)
       return
     }
 

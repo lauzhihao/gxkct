@@ -30,6 +30,12 @@ export const STORAGE_KEYS = {
   SESSION_ID: 'ai-assistant-session-id',
   /** 消息历史 */
   MESSAGES: 'ai-assistant-messages',
+  /** 多会话索引前缀（按用户作用域拼接） */
+  SESSIONS_INDEX_PREFIX: 'ai-assistant-sessions-v1',
+  /** 单会话消息前缀（按 sessionId 拼接） */
+  SESSION_MESSAGES_PREFIX: 'ai-assistant-session-messages',
+  /** 画布布局偏好 */
+  CANVAS_LAYOUT: 'ai-assistant-canvas-layout',
 } as const
 
 /**
