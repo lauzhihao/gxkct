@@ -3209,7 +3209,7 @@ export function AiAssistantDrawer({
                       }
                       pinAndScrollToBottom("smooth")
                     }}
-                    className={`ai-scroll-bottom-fab absolute bottom-3 left-0 right-0 mx-auto z-20 inline-flex size-8 items-center justify-center rounded-full border border-border/80 bg-background/95 text-foreground shadow-md backdrop-blur-sm hover:bg-accent active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                    className={`ai-scroll-bottom-fab absolute bottom-3 left-0 right-0 mx-auto z-30 inline-flex size-8 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg hover:bg-accent active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
                       showScrollToBottom ? "is-visible pointer-events-auto" : "pointer-events-none"
                     }`}
                   >
